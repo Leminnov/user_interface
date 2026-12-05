@@ -2,7 +2,7 @@
 
 ## 1. Follow the theme
 
-- [ ] 1.1 In `bluebanquise-api-docs.js`: toggle the `dark-mode` class on `<html>` from `currentTheme()` at start, on `data-theme` changes (MutationObserver) and on system theme changes. In `bluebanquise-webui.css` (federator copy, then the three others): keep the WebUI background in dark mode (`:root.dark-mode`, transparent `.swagger-ui`). Verify the duplicated files check and the unit tests pass, and that `swagger-ui/` is unchanged (sha256 in `VERSION`).
+- [x] 1.1 In `bluebanquise-api-docs.js`: toggle the `dark-mode` class on `<html>` from `currentTheme()` at start, on `data-theme` changes (MutationObserver) and on system theme changes. In `bluebanquise-webui.css` (federator copy, then the three others): keep the WebUI background in dark mode (`:root.dark-mode`, transparent `.swagger-ui`). Verify the duplicated files check and the unit tests pass, and that `swagger-ui/` is unchanged (sha256 in `VERSION`).
 
 ## 2. Remaining contrast
 

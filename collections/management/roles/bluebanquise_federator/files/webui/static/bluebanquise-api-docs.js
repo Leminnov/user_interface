@@ -45,6 +45,17 @@ function showDescription() {
 }
 
 
+// Swagger UI has its own dark theme, under the "dark-mode" class of <html>. It follows the WebUI
+// theme (currentTheme() of bluebanquise-webui.js, loaded before): at start, when the moon/sun
+// button changes data-theme, and when the system theme changes. Nothing is reloaded.
+function followTheme() {
+  document.documentElement.classList.toggle('dark-mode', currentTheme() === 'dark');
+}
+
+
 packSelect.addEventListener('change', showDescription);
 selectedFromAddress();
+followTheme();
+new MutationObserver(followTheme).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', followTheme);
 showDescription();

@@ -258,6 +258,17 @@
   color: #ffffff;
 }
 
+/* Dark mode: bluebanquise-api-docs.js turns on Swagger UI's own dark theme (class dark-mode on
+   <html>), which would paint the whole page #1c2022. The page keeps the WebUI background (:root
+   beats Swagger's "html" selector), and the explorer is transparent on it. */
+:root.dark-mode {
+  background-color: var(--bulma-scheme-main);
+}
+
+html.dark-mode #swagger-ui .swagger-ui {
+  background-color: transparent;
+}
+
 /* ─── host states, same colors in every pack ─────────────────────────────────── */
 
 
