@@ -40,8 +40,8 @@ visible at once. CSS only where possible, no JavaScript.
 
 ## Risks / Trade-offs
 
-- [Many packs make the menu row long] → It scrolls sideways, and the current pack is
-  scrolled into view (`scroll-margin` plus `scrollIntoView` is not used: CSS `scroll-snap` keeps
-  it simple).
+- [Many packs make the menu row long, and the current pack may be off screen] → The row scrolls
+  sideways. On phones, one line of the shared `bluebanquise-webui.js` scrolls the current pack
+  into view (`scrollIntoView({inline: 'nearest', block: 'nearest'})`).
 - [Templates of four packs change] → Each template change is checked by the page-width script
   and the existing unit tests.

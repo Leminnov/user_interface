@@ -2,7 +2,7 @@
 
 ## 1. Shared CSS
 
-- [ ] 1.1 In `bluebanquise-webui.css` (federator copy, then the three others), add `.webui-toolbar` (wrapping flex row), the phone rules for `.webui-count` numbers, and the phone menu (one row that scrolls sideways; "Packs" label and version hidden). Verify the duplicated files check passes.
+- [ ] 1.1 In `bluebanquise-webui.css` (federator copy, then the three others), add `.webui-toolbar` (wrapping flex row), the phone rules for `.webui-count` numbers, and the phone menu (one row that scrolls sideways; "Packs" label and version hidden). In `bluebanquise-webui.js`, scroll the current pack into view on phones. Verify the duplicated files check passes.
 
 ## 2. Templates
 

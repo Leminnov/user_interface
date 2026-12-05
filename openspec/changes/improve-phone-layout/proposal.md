@@ -12,6 +12,8 @@ found:
 
 Tables are already in `table-container`s and scroll inside their box: they are fine.
 
+This change needs `move-session-to-top-right` (the top bar) first.
+
 ## What Changes
 
 - Count cards: two per row on phones, with smaller numbers. Wide screens are unchanged.
