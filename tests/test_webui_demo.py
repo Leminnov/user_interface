@@ -1,8 +1,10 @@
 """resources/workflow/webui_demo.py: the local demo builds, every pack answers with its demo data."""
 
 import base64
+import datetime
 import importlib.util
 import os
+import time
 
 import pytest
 from werkzeug.test import Client
@@ -55,3 +57,60 @@ def test_demo_data(demo):
 def test_users_and_levels(demo, user, expected):
     response = demo.post('/webui/slurm/api/drain', json={'hosts': 'c001', 'reason': 'demo'}, headers=auth(user))
     assert response.status_code == expected
+
+
+# ─── data kept current ──────────────────────────────────────────────────────────
+
+@pytest.fixture
+def demo_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(REPOSITORY)
+    app = Client(webui_demo.build_app(str(tmp_path)))
+    return app, str(tmp_path)
+
+
+def test_refresh_updates_read_times_only(demo_folder):
+    demo, folder = demo_folder
+    before_hosts = demo.get('/webui/slurm/api/hosts', headers=auth('op')).get_json()
+    before_power = demo.get('/webui/operation/api/hosts', headers=auth('op')).get_json()
+    later = time.time() + 3600
+    webui_demo.refresh_data(folder, later)
+    after_hosts = demo.get('/webui/slurm/api/hosts', headers=auth('op')).get_json()
+    after_power = demo.get('/webui/operation/api/hosts', headers=auth('op')).get_json()
+    assert after_hosts['as_of'] == int(later)
+    assert [(h['host'], h['slurm_state'], h['state']) for h in after_hosts['hosts']] == \
+        [(h['host'], h['slurm_state'], h['state']) for h in before_hosts['hosts']]
+    assert {h['host']: h['as_of'] for h in after_power['hosts'] if h['as_of'] is not None} == \
+        {h['host']: int(later) for h in before_power['hosts'] if h['as_of'] is not None}
+    assert [(h['host'], h['power'], h['state']) for h in after_power['hosts']] == \
+        [(h['host'], h['power'], h['state']) for h in before_power['hosts']]
+
+
+def test_refresh_moves_probe_passes(demo_folder):
+    demo, folder = demo_folder
+    later = time.time() + 7200
+    webui_demo.refresh_data(folder, later)
+    probes = demo.get('/webui/supervision/api/hosts/c007', headers=auth('op')).get_json()['probes']
+    finished = datetime.datetime.fromisoformat(probes['finished']).timestamp()
+    assert abs(finished - (later - 10)) < 2
+    assert probes['failed'][0] == 'ssh'
+    summary = demo.get('/webui/supervision/api/summary', headers=auth('view')).get_json()
+    assert summary['cluster']['text'] == '8 ok, 2 error, 1 maintenance, 1 unknown'
+
+
+def test_refresh_keeps_user_actions(demo_folder):
+    demo, folder = demo_folder
+    assert demo.post('/webui/supervision/api/hosts/c001/maintenance', json={'reason': 'demo'}, headers=auth('op')).status_code == 200
+    assert demo.post('/webui/supervision/api/hosts/c002/notes', json={'text': 'demo note'}, headers=auth('op')).status_code == 200
+    job = demo.post('/webui/slurm/api/drain', json={'hosts': 'c003', 'reason': 'demo'}, headers=auth('op')).get_json()['job']
+    webui_demo.refresh_data(folder, time.time() + 600)
+    assert demo.get('/webui/supervision/api/hosts/c001', headers=auth('op')).get_json()['maintenance']['active'] is True
+    events = demo.get('/webui/supervision/api/hosts/c002/events', headers=auth('op')).get_json()['events']
+    assert events[-1]['message'] == 'demo note'
+    assert demo.get('/webui/slurm/api/jobs/' + job, headers=auth('op')).get_json()['state'] == 'running'
+
+
+def test_refresh_without_probes(demo_folder):
+    demo, folder = demo_folder
+    before = demo.get('/webui/supervision/api/hosts/c001', headers=auth('op')).get_json()['probes']['finished']
+    webui_demo.refresh_data(folder, time.time() + 600, probes=False)
+    assert demo.get('/webui/supervision/api/hosts/c001', headers=auth('op')).get_json()['probes']['finished'] == before

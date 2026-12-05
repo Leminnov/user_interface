@@ -7,10 +7,11 @@ It runs the four real pack daemons of collections/management (federator, supervi
 operation) from this repository, on one address as Apache does on a management host, with demo
 data written to a folder: about ten hosts in various states (maintenance, SSH error, BMC error,
 drained and down nodes, events, console logs). No worker or probe daemon runs: jobs asked from the
-pages stay "running".
+pages stay "running". The demo keeps the times its data was read current, as workers do, so pages
+never show it as old data; --frozen writes the data once and never updates it.
 
 Run from the root of the repository, with the packages of tests/requirements.txt:
-  python3 resources/workflow/webui_demo.py [--port 8180] [--bind 127.0.0.1] [--data <folder>]
+  python3 resources/workflow/webui_demo.py [--port 8180] [--bind 127.0.0.1] [--data <folder>] [--frozen]
 then open http://127.0.0.1:8180/ and log in with one of:
   admin / admin-pw   (admin)
   op    / op-pw      (operator: every page and action)
@@ -27,6 +28,7 @@ import shutil
 import signal
 import sys
 import tempfile
+import threading
 import time
 
 # Never leave bytecode in the roles
@@ -215,6 +217,73 @@ def supervision_data(data):
     }
 
 
+# ─── keeping the data current ──────────────────────────────────────────────────
+# Pages show data older than three refresh periods as old data (Slurm: 90 s, operation: 180 s,
+# supervision: 90 min). The demo has no worker: it updates the read times itself. Only these
+# timestamps change, in files no demo daemon writes (the daemons write requests, jobs, events,
+# maintenance): states and what users do through the pages are never touched.
+
+REFRESH_SECONDS = 10
+PROBES_REFRESH_SECONDS = 300
+
+
+def write_atomic(path, data):
+    """Temporary file in the same folder, then os.replace(): a page never reads half a file."""
+    tmp_path = os.path.join(os.path.dirname(path), '.{}.demo.tmp'.format(os.path.basename(path)))
+    with open(tmp_path, 'w') as f:
+        yaml.safe_dump(data, f, sort_keys=False)
+    os.replace(tmp_path, path)
+
+
+def read_yaml(path):
+    with open(path, 'r') as f:
+        return yaml.safe_load(f)
+
+
+def refresh_data(folder, now, probes=True):
+    """Set the read times of the demo data to now: Slurm state, power states, and (with probes)
+    the supervision probe passes."""
+    data = Data(folder)
+    data.now = int(now)
+    state_file = os.path.join(folder, 'slurm', 'state.yml')
+    if os.path.exists(state_file):
+        state = read_yaml(state_file)
+        state['as_of'] = data.now
+        write_atomic(state_file, state)
+    power_file = os.path.join(folder, 'operation', 'power.yml')
+    if os.path.exists(power_file):
+        power = read_yaml(power_file)
+        for host in power:
+            power[host]['as_of'] = data.now
+        write_atomic(power_file, power)
+    if probes:
+        hosts_folder = os.path.join(folder, 'supervision', 'hosts')
+        for host in sorted(os.listdir(hosts_folder)) if os.path.isdir(hosts_folder) else []:
+            probes_file = os.path.join(hosts_folder, host, 'probes.yml')
+            if os.path.exists(probes_file):
+                results = read_yaml(probes_file)
+                results['started'] = data.stamp(20)
+                results['finished'] = data.stamp(10)
+                write_atomic(probes_file, results)
+
+
+def keep_current(folder):
+    """Thread: refresh the read times every REFRESH_SECONDS, the probe passes every
+    PROBES_REFRESH_SECONDS."""
+    last_probes = 0
+    while True:
+        time.sleep(REFRESH_SECONDS)
+        now = time.time()
+        probes = now - last_probes >= PROBES_REFRESH_SECONDS
+        try:
+            refresh_data(folder, now, probes)
+        except (OSError, yaml.YAMLError) as error:
+            print('Warning: demo data not refreshed: {}'.format(error))
+            continue
+        if probes:
+            last_probes = now
+
+
 # ─── the demo application ───────────────────────────────────────────────────────
 
 def build_app(folder):
@@ -256,6 +325,8 @@ def main():
     parser.add_argument('--port', type=int, default=8180, help='Port (default 8180)')
     parser.add_argument('--bind', default='127.0.0.1', help='Address to listen on (default 127.0.0.1)')
     parser.add_argument('--data', default=None, help='Folder for the demo data (default: a temporary folder, removed at exit)')
+    parser.add_argument('--frozen', action='store_true',
+                        help='Write the demo data once and never update its read times (pages then show old data)')
     args = parser.parse_args()
 
     if not os.path.isdir(ROLES):
@@ -270,9 +341,12 @@ def main():
         os.makedirs(folder, exist_ok=True)
     try:
         app = build_app(folder)
+        if not args.frozen:
+            threading.Thread(target=keep_current, args=(folder,), daemon=True).start()
         print('BlueBanquise WebUI demo: http://{}:{}/'.format('127.0.0.1' if args.bind == '127.0.0.1' else args.bind, args.port))
         print('Users: ' + ', '.join('{} / {}-pw ({})'.format(name, name, role) for name, role in USERS))
-        print('Data: {}{}'.format(folder, '' if args.data else ' (removed at exit)'))
+        print('Data: {}{}{}'.format(folder, '' if args.data else ' (removed at exit)',
+                                    ', frozen' if args.frozen else ', read times kept current'))
         print('Stop with Ctrl+C')
         sys.stdout.flush()
         serve(app, host=args.bind, port=args.port, threads=8)
