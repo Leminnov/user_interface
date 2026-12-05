@@ -131,6 +131,33 @@
   margin: 0 0 0.25rem 0;
 }
 
+/* About dialog (user menu): a native modal <dialog>, with the theme's colors */
+.webui-about {
+  width: calc(100% - 2rem);
+  max-width: 48rem;
+  padding: 1.5rem;
+  border: 1px solid var(--bulma-border-weak);
+  border-radius: var(--bulma-radius-large);
+  background-color: var(--bulma-scheme-main);
+  color: var(--bulma-text);
+}
+
+.webui-about::backdrop {
+  background-color: rgba(10, 10, 10, 0.6);
+}
+
+.webui-about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.webui-about .table {
+  background-color: transparent;
+}
+
 /* User menu: the button shows the user and level; the panel the session actions and About */
 .webui-user-menu > summary {
   gap: 0.4rem;

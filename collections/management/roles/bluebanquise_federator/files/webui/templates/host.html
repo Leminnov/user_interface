@@ -87,7 +87,7 @@ async function loadHost() {
   // does not delay the others
   for (const box of document.querySelectorAll('[data-pack]')) {
     const name = box.dataset.pack;
-    packRequest(name, 'api/hosts/' + encodeURIComponent(HOST) + '/summary').then(function (result) {
+    packRequest(name, 'api/hosts/' + encodeURIComponent(HOST) + '/summary').then(understoodSummary).then(function (result) {
       renderPackTile(name, result);
     });
   }

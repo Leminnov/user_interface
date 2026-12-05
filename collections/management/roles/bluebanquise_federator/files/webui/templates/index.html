@@ -148,7 +148,7 @@ async function loadOverview() {
   const requests = [];
   for (const box of boxes) {
     const name = box.dataset.pack;
-    requests.push(packRequest(name, 'api/summary').then(function (result) {
+    requests.push(packRequest(name, 'api/summary').then(understoodSummary).then(function (result) {
       renderPackTile(name, result);
       return result;
     }));

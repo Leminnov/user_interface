@@ -62,7 +62,8 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
   </script>
 </head>
 <body data-script-root="{{ request.script_root }}" data-host="{{ host | default('') }}" data-level="{{ level }}"
-      data-collection-version="{{ collection_version or '' }}" data-compatible-bluebanquise="{{ compatible_bluebanquise or '' }}">
+      data-collection-version="{{ collection_version or '' }}" data-compatible-bluebanquise="{{ compatible_bluebanquise or '' }}"
+      data-packs='{{ packs | tojson }}'>
 
   <!-- Top bar: BlueBanquise on the left, the session on the right, on every page -->
   <header class="webui-topbar">
@@ -151,6 +152,27 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
   </div>
 
   <div id="notifications"></div>
+
+  <!-- About (user menu): versions of the WebUI and of every pack, filled by the shared script when
+       opened. A native modal dialog: Escape and the close button close it. -->
+  <dialog class="webui-about" id="about" aria-labelledby="about-title">
+    <div class="webui-about-head">
+      <h2 class="title is-5 mb-0" id="about-title">About the BlueBanquise WebUI</h2>
+      <button class="delete" id="about-close" aria-label="Close"></button>
+    </div>
+    <p class="mb-3">WebUI collection <strong id="about-collection"></strong>, made for BlueBanquise
+    <strong id="about-range"></strong>.</p>
+    <div class="table-container">
+      <table class="table is-fullwidth is-narrow">
+        <thead>
+          <tr><th>Pack</th><th>Version</th><th>Contract</th><th>BlueBanquise</th><th>Compatibility</th></tr>
+        </thead>
+        <tbody id="about-packs"></tbody>
+      </table>
+    </div>
+    <p class="is-size-7 has-text-grey">A warning does not stop a pack from being used. An
+    incompatible pack is left out of the cluster overview.</p>
+  </dialog>
 
   <script src="static/bluebanquise-webui.js"></script>
   {% block scripts %}{% endblock %}

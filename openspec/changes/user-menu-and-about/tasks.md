@@ -12,7 +12,7 @@
 
 ## 3. About
 
-- [ ] 3.1 The About dialog in `webui_base.html` and the shared JS: collection version, declared range, one row per pack (version, contract, BlueBanquise, compatibility in words). Verify in the demo with every pack up, with one pack stopped, and with a pack reporting an old core version.
+- [x] 3.1 The About dialog in `webui_base.html` and the shared JS: collection version, declared range, one row per pack (version, contract, BlueBanquise, compatibility in words). Verify in the demo with every pack up, with one pack stopped, and with a pack reporting an old core version.
 
 ## 4. Verification
 

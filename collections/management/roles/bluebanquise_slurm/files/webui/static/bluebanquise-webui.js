@@ -117,6 +117,17 @@ async function packRequest(pack, path) {
 }
 
 
+// A summary of another contract than the one this WebUI reads is not understood: it becomes an
+// error naming the contract, so the pack is shown unavailable and left out of the map.
+function understoodSummary(result) {
+  if (result.ok && result.data.contract !== WEBUI_CONTRACT) {
+    return {ok: false, status: result.status, answeredByPack: true,
+            error: 'contract ' + result.data.contract + ' is not known by this WebUI (it reads contract ' + WEBUI_CONTRACT + '): update the WebUI'};
+  }
+  return result;
+}
+
+
 // ─── summaries of packs (federator contract) ────────────────────────────────────
 // as_of is the time of the data, in seconds since 1970, refresh the seconds between two
 // refreshes of the data of its pack. Ages are computed with the clock of the browser.
@@ -409,6 +420,57 @@ function logOut() {
 
 document.getElementById('switch-user').addEventListener('click', switchUser);
 document.getElementById('logout').addEventListener('click', logOut);
+
+
+// ─── About ──────────────────────────────────────────────────────────────────────
+// Versions of the WebUI collection, and of every pack of the menu: the federator answers
+// GET api/about, the other packs give their versions in their summary. Compatibility comes from
+// packCompatibility(), in words with a sign, never by color alone.
+
+const aboutDialog = document.getElementById('about');
+const COMPATIBILITY_SIGNS = {compatible: '\u2713 ', warning: '\u26a0 ', incompatible: '\u2715 '};
+const COMPATIBILITY_CLASSES = {compatible: 'has-text-success', warning: 'has-text-warning', incompatible: 'has-text-danger'};
+
+function aboutRow(label, versions, compatibility) {
+  const row = element('tr');
+  row.appendChild(element('td', null, label));
+  for (const value of [versions.version, versions.contract, versions.bluebanquise]) {
+    row.appendChild(element('td', null, value === undefined || value === null ? 'unknown' : String(value)));
+  }
+  row.appendChild(element('td', COMPATIBILITY_CLASSES[compatibility.level], COMPATIBILITY_SIGNS[compatibility.level] + compatibility.text));
+  return row;
+}
+
+async function fillAbout() {
+  const range = document.body.dataset.compatibleBluebanquise;
+  document.getElementById('about-collection').textContent = document.body.dataset.collectionVersion || 'unknown';
+  document.getElementById('about-range').textContent = range || '(no range declared)';
+  const table = document.getElementById('about-packs');
+  const loading = element('tr');
+  const cell = element('td', 'has-text-grey', 'Reading the packs...');
+  cell.colSpan = 5;
+  loading.appendChild(cell);
+  table.replaceChildren(loading);
+  const packs = JSON.parse(document.body.dataset.packs || '[]');
+  const answers = await Promise.all(packs.map(function (entry) {
+    return packRequest(entry.name, entry.name === 'cluster' ? 'api/about' : 'api/summary');
+  }));
+  table.replaceChildren();
+  packs.forEach(function (entry, index) {
+    const answer = answers[index];
+    const versions = answer.ok ? answer.data : {};
+    table.appendChild(aboutRow(entry.label, versions, packCompatibility(answer.ok ? answer.data : null, range)));
+  });
+}
+
+document.getElementById('about-open').addEventListener('click', function () {
+  document.getElementById('user-menu').open = false;
+  aboutDialog.showModal();
+  fillAbout();
+});
+document.getElementById('about-close').addEventListener('click', function () {
+  aboutDialog.close();
+});
 
 
 // ─── versions and compatibility ─────────────────────────────────────────────────
