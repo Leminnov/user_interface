@@ -36,7 +36,8 @@ def post(client, path, body, user='op', method='post'):
 def federator(webui_users):
     module = load_pack('bluebanquise_federator', 'bluebanquise-federator')
     module.settings = {'openapi_file': role_path('bluebanquise_federator', 'files', 'openapi.yaml'),
-                       'version': '1.0.0', 'collection_version': '0.1.0', 'bluebanquise_version': '3.4.1'}
+                       'version': '1.0.0', 'collection_version': '0.1.0', 'bluebanquise_version': '3.4.1',
+                       'webui_packs': [{'name': 'cluster', 'label': 'Cluster overview'}, {'name': 'supervision', 'label': 'Supervision'}]}
     module.hosts = {
         'c001': {'group': 'fn_compute', 'groups': ['fn_compute', 'os_el9'],
                  'network_interfaces': [{'interface': 'eno1', 'ip4': '10.10.3.1', 'network': 'net-1'}]},
@@ -56,6 +57,14 @@ def test_federator_about(federator):
     response = get(federator, '/api/about', 'view')
     assert response.status_code == 200
     assert response.get_json() == {'contract': 1, 'pack': 'cluster', 'version': '1.0.0', 'collection': '0.1.0', 'bluebanquise': '3.4.1'}
+
+
+def test_federator_packs(federator):
+    """specs/webui-multi-cluster: what the overview of another cluster reads first"""
+    response = get(federator, '/api/packs', 'view')
+    assert response.status_code == 200
+    assert response.get_json() == {'contract': 1, 'version': '1.0.0', 'collection': '0.1.0', 'bluebanquise': '3.4.1',
+                                   'packs': [{'name': 'supervision', 'label': 'Supervision'}]}
 
 
 def test_federator_host(federator):

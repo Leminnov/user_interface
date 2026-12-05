@@ -55,6 +55,14 @@ paths:
       description: >-
         State of the cluster and of every Slurm node. The cluster state is the worst node state,
         or error when the worker could not read Slurm (the text then says why).
+      parameters:
+        - name: login
+          in: query
+          required: false
+          description: >-
+            1 to get the login challenge on a cross-origin read without login (the Connect button of
+            another cluster's overview, see bluebanquise_webui_allowed_origins).
+          schema: {type: string, enum: ['1']}
       responses:
         '200':
           description: Cluster and nodes.

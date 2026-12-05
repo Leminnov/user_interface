@@ -14,6 +14,8 @@ REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml
   GET /api/hosts          hosts of the inventory, with their function group (for the cluster map)
   GET /api/hosts/<host>   inventory facts of a host: groups, network interfaces
   GET /api/about          versions of the federator (the other packs give theirs in their summary)
+  GET /api/packs          the packs serving a summary, and the versions: read by the overview of
+                          other clusters (cross-origin, bluebanquise_webui_allowed_origins)
 
 WebUI (Jinja pages, Bulma, plain JavaScript):
   GET /               cluster overview: one tile per pack, and the cluster map
@@ -58,6 +60,7 @@ ROUTE_LEVELS = {
     'get_hosts': 'viewer',
     'get_host': 'operator',
     'get_about': 'viewer',
+    'get_packs': 'viewer',
     # WebUI
     'index_page': 'viewer',
     'packs_page': 'viewer',
@@ -153,6 +156,19 @@ def get_about():
         'version': settings['version'],
         'collection': settings.get('collection_version'),
         'bluebanquise': settings.get('bluebanquise_version'),
+    })
+
+
+@app.route('/api/packs', methods=['GET'])
+def get_packs():
+    """The packs of this cluster that serve a summary (every pack of the menu but the federator),
+    with the federator's versions: what the overview of another cluster reads first."""
+    return jsonify({
+        'contract': CONTRACT,
+        'version': settings['version'],
+        'collection': settings.get('collection_version'),
+        'bluebanquise': settings.get('bluebanquise_version'),
+        'packs': [{'name': entry['name'], 'label': entry['label']} for entry in other_packs()],
     })
 
 

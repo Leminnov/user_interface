@@ -53,6 +53,14 @@ paths:
       summary: Federator contract, the whole cluster
       description: >-
         State of the cluster and of every supervised host. as_of is the oldest data of all hosts.
+      parameters:
+        - name: login
+          in: query
+          required: false
+          description: >-
+            1 to get the login challenge on a cross-origin read without login (the Connect button of
+            another cluster's overview, see bluebanquise_webui_allowed_origins).
+          schema: {type: string, enum: ['1']}
       responses:
         '200':
           description: Cluster and hosts.

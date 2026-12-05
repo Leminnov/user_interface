@@ -101,3 +101,23 @@ def test_read_origins(pack):
                                             'https://a.example.com/webui/', 'mgmt3.example.com', ''])
     assert origins == frozenset({'https://mgmt2.example.com', 'http://10.0.0.2:8080'})
     assert pack.webui_auth.read_origins(None) == frozenset()
+
+
+def test_federator_packs_shared_with_listed_origin(webui_users):
+    """The federator's pack list follows the same rule as the summaries"""
+    module = load_pack('bluebanquise_federator', 'bluebanquise-federator')
+    module.settings = {'version': '1.0.0', 'webui_packs': [{'name': 'cluster', 'label': 'Cluster overview'}]}
+    module.hosts = {}
+    module.webui_auth.pack = 'federator'
+    module.webui_auth.allowed_origins = module.webui_auth.read_origins([LISTED])
+    try:
+        webui_users(module.webui_auth, {'view': 'viewer'})
+        client = module.app.test_client()
+        response = client.get('/api/packs', headers=dict(basic('view'), Origin=LISTED))
+        assert response.status_code == 200 and granted(response) and response.get_json()['packs'] == []
+        response = client.get('/api/packs', headers={'Origin': LISTED})
+        assert response.status_code == 401 and granted(response) and 'WWW-Authenticate' not in response.headers
+        response = client.get('/api/hosts', headers=dict(basic('view'), Origin=LISTED))
+        assert 'Access-Control-Allow-Origin' not in response.headers
+    finally:
+        module.webui_auth.allowed_origins = frozenset()

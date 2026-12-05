@@ -75,6 +75,50 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/packs:
+    get:
+      operationId: get_packs
+      x-bluebanquise-level: viewer
+      summary: Packs of this cluster
+      description: >-
+        The packs of this cluster that serve a summary (GET ../<pack>/api/summary), with the
+        federator's versions. Read by the overview of other clusters: the WebUI addresses listed in
+        bluebanquise_webui_allowed_origins may read it cross-origin, with the user's own login here.
+        Without login, such a read gets 401 without a login challenge unless it asks for one
+        (login=1, the Connect button).
+      parameters:
+        - name: login
+          in: query
+          required: false
+          description: 1 to get the login challenge on a cross-origin read without login (Connect).
+          schema: {type: string, enum: ['1']}
+      responses:
+        '200':
+          description: Packs and versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contract, version, collection, bluebanquise, packs]
+                properties:
+                  contract: {type: integer, description: Federator contract spoken by the packs., examples: [1]}
+                  version: {type: string, description: Version of the federator., examples: [1.0.0]}
+                  collection: {type: [string, 'null'], description: Version of the WebUI collection., examples: [0.1.0]}
+                  bluebanquise:
+                    type: [string, 'null']
+                    description: BlueBanquise core version found at deployment, null when unknown.
+                    examples: [3.4.1]
+                  packs:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, label]
+                      properties:
+                        name: {type: string, examples: [supervision]}
+                        label: {type: string, examples: [Supervision]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /api/hosts:
     get:
       operationId: get_hosts
