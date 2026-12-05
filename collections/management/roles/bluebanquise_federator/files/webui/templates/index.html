@@ -228,23 +228,6 @@ async function loadOverview() {
 // out before its maintenance.
 const CLUSTER_STATES = ['error', 'maintenance', 'unknown', 'ok'];
 
-async function clusterRead(url, login) {
-  let response;
-  try {
-    // The Connect read waits for the user to fill in the browser's login window
-    response = await fetch(url + (login ? '?login=1' : ''), {credentials: 'include', signal: AbortSignal.timeout(login ? 300000 : 10000)});
-  } catch (error) {
-    return {ok: false, status: 0};
-  }
-  let data = null;
-  try {
-    data = await response.json();
-  } catch (error) {
-    data = null;
-  }
-  return {ok: response.ok && data !== null, status: response.status, data: data};
-}
-
 // One line per pack of a cluster. A warning the cluster's federator already shows (the same
 // BlueBanquise version: one deployment) is not repeated on each line.
 function packLine(label, result, range, states, clusterWarning) {

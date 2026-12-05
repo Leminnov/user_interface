@@ -57,10 +57,20 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [contract, pack, version, collection, bluebanquise]
+                required: [contract, pack, version, collection, bluebanquise, clusters]
                 properties:
                   contract: {type: integer, description: Federator contract spoken by the packs., examples: [1]}
                   pack: {type: string, examples: [cluster]}
+                  clusters:
+                    type: array
+                    description: Other clusters of the overview (bluebanquise_webui_clusters).
+                    items:
+                      type: object
+                      required: [name, label, url]
+                      properties:
+                        name: {type: string, examples: [hpc2]}
+                        label: {type: string, examples: [HPC 2]}
+                        url: {type: string, description: WebUI base address, ending with /., examples: ['https://mgmt2.example.com/webui/']}
                   version: {type: string, description: Version of the federator., examples: [1.0.0]}
                   collection:
                     type: [string, 'null']

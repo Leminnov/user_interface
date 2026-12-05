@@ -138,7 +138,7 @@ def federator(webui_users):
 
 def test_overview_without_clusters(federator):
     page = federator.app.test_client().get('/', headers=basic('view')).get_data(as_text=True)
-    assert 'webui-cluster-card' not in page.split('<script>')[0] and 'Other clusters' not in page
+    assert 'data-cluster=' not in page
 
 
 def test_overview_cluster_cards(federator):

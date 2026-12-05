@@ -441,6 +441,54 @@ function aboutRow(label, versions, compatibility) {
   return row;
 }
 
+// A read of another cluster (cross-origin, with the login the browser holds for it): silent, or
+// asking for the login (login: the Connect button). {ok, status, data}: status 0 when the cluster
+// does not answer, or does not allow this WebUI (the browser does not tell which).
+async function clusterRead(url, login) {
+  let response;
+  try {
+    // The Connect read waits for the user to fill in the browser's login window
+    response = await fetch(url + (login ? '?login=1' : ''), {credentials: 'include', signal: AbortSignal.timeout(login ? 300000 : 10000)});
+  } catch (error) {
+    return {ok: false, status: 0};
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (error) {
+    data = null;
+  }
+  return {ok: response.ok && data !== null, status: response.status, data: data};
+}
+
+// The other clusters of the overview, under the packs: each one's federator, then its packs. A
+// cluster the user is not connected to is one row, pointing to Connect on the overview.
+async function aboutClusters(clusters, range) {
+  const rows = [];
+  for (const cluster of clusters) {
+    const packs = await clusterRead(cluster.url + 'cluster/api/packs', false);
+    if (!packs.ok) {
+      const reason = packs.status === 401
+        ? {level: 'warning', text: 'not connected: use Connect on the cluster overview'}
+        : {level: 'incompatible', text: packs.status === 0 ? 'does not answer, or does not allow this WebUI' : 'error ' + packs.status};
+      rows.push(aboutRow(cluster.label, {}, reason));
+      continue;
+    }
+    rows.push(aboutRow(cluster.label + ': cluster overview', packs.data, packCompatibility(packs.data, range)));
+    const summaries = await Promise.all(packs.data.packs.map(function (entry) {
+      return clusterRead(cluster.url + entry.name + '/api/summary', false);
+    }));
+    packs.data.packs.forEach(function (entry, index) {
+      const answer = summaries[index];
+      const compatibility = answer.status === 401
+        ? {level: 'warning', text: 'not connected: use Connect on the cluster overview'}
+        : packCompatibility(answer.ok ? answer.data : null, range);
+      rows.push(aboutRow(cluster.label + ': ' + entry.label, answer.ok ? answer.data : {}, compatibility));
+    });
+  }
+  return rows;
+}
+
 async function fillAbout() {
   const range = document.body.dataset.compatibleBluebanquise;
   document.getElementById('about-collection').textContent = document.body.dataset.collectionVersion || 'unknown';
@@ -461,6 +509,23 @@ async function fillAbout() {
     const versions = answer.ok ? answer.data : {};
     table.appendChild(aboutRow(entry.label, versions, packCompatibility(answer.ok ? answer.data : null, range)));
   });
+
+  // Other clusters: listed by the federator (GET ../cluster/api/about)
+  const federator = answers[packs.findIndex(function (entry) {
+    return entry.name === 'cluster';
+  })];
+  const clusters = federator && federator.ok && Array.isArray(federator.data.clusters) ? federator.data.clusters : [];
+  const section = document.getElementById('about-clusters-section');
+  section.classList.toggle('is-hidden', clusters.length === 0);
+  if (clusters.length > 0) {
+    const clusterTable = document.getElementById('about-clusters');
+    const reading = element('tr');
+    const readingCell = element('td', 'has-text-grey', 'Reading the clusters...');
+    readingCell.colSpan = 5;
+    reading.appendChild(readingCell);
+    clusterTable.replaceChildren(reading);
+    clusterTable.replaceChildren(...await aboutClusters(clusters, range));
+  }
 }
 
 document.getElementById('about-open').addEventListener('click', function () {

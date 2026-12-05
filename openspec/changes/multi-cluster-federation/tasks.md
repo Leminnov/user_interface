@@ -12,7 +12,7 @@
 ## 3. Clusters on the overview
 
 - [x] 3.1 `bluebanquise_webui_clusters` in the federator settings (HTTPS check); the Clusters section: cards, states, versions, compatibility, Connect button and Open link, silent reads at every refresh. Verify in the two-instance demo: connected, not connected (no login window), stopped, older version.
-- [ ] 3.2 About: a Clusters section with each cluster's packs and versions. Verify in the demo.
+- [x] 3.2 About: a Clusters section with each cluster's packs and versions. Verify in the demo.
 
 ## 4. Demo, docs and verification
 

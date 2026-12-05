@@ -149,13 +149,15 @@ def get_host(hostname):
 
 @app.route('/api/about', methods=['GET'])
 def get_about():
-    """Versions of the federator, as the other packs give them in their summary: for About."""
+    """Versions of the federator, as the other packs give them in their summary, and the other
+    clusters of the overview: for About."""
     return jsonify({
         'contract': CONTRACT,
         'pack': 'cluster',
         'version': settings['version'],
         'collection': settings.get('collection_version'),
         'bluebanquise': settings.get('bluebanquise_version'),
+        'clusters': other_clusters(),
     })
 
 

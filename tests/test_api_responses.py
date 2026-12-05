@@ -56,7 +56,7 @@ def test_federator_about(federator):
     """specs/webui-version-compatibility: the federator's versions, for About"""
     response = get(federator, '/api/about', 'view')
     assert response.status_code == 200
-    assert response.get_json() == {'contract': 1, 'pack': 'cluster', 'version': '1.0.0', 'collection': '0.1.0', 'bluebanquise': '3.4.1'}
+    assert response.get_json() == {'contract': 1, 'pack': 'cluster', 'version': '1.0.0', 'collection': '0.1.0', 'bluebanquise': '3.4.1', 'clusters': []}
 
 
 def test_federator_packs(federator):
