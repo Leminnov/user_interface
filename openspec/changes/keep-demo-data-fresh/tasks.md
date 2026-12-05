@@ -7,4 +7,4 @@
 
 ## 2. Verification and docs
 
-- [ ] 2.1 Run the demo for 5 minutes (frozen and not): the Slurm and operation `api/summary` answers have a recent `as_of` without `--frozen`, and old data with `--frozen`; the overview screenshot shows the states in color. Update the "Local demo" README section (`--frozen`). Verify all pass.
+- [x] 2.1 Run the demo for 5 minutes (frozen and not): the Slurm and operation `api/summary` answers have a recent `as_of` without `--frozen`, and old data with `--frozen`; the overview screenshot shows the states in color. Update the "Local demo" README section (`--frozen`). Verify all pass.
