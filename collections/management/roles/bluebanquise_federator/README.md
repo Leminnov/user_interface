@@ -74,6 +74,50 @@ A viewer sees the overview and the cluster map, without links to host pages.
     - role: bluebanquise.management.bluebanquise_supervision
 ```
 
+## Several clusters
+
+The overview can show other BlueBanquise clusters, each with its own management host, WebUI packs,
+users and BlueBanquise version: one card per cluster with its state, its packs, its versions and
+their compatibility, and a link to its own WebUI. Actions stay on each cluster's own pages.
+
+The browser reads the other clusters directly, with the login it holds for each one: this
+federator holds no password and calls nothing. Two settings, one on each side:
+
+* on this cluster, the clusters to show (the WebUI base address of each):
+
+```yaml
+bluebanquise_webui_clusters:
+  - name: hpc2
+    label: HPC 2
+    url: https://mgmt2.example.com/webui/
+```
+
+* on each cluster shown, the WebUI addresses allowed to read its summaries (here, this cluster's),
+  exact `scheme://host[:port]`, no wildcard. Shared by all its packs:
+
+```yaml
+bluebanquise_webui_allowed_origins:
+  - https://mgmt1.example.com
+```
+
+A listed address may only read the summaries (`GET /webui/<pack>/api/summary`) and the pack list
+(`GET /webui/cluster/api/packs`), with the user's own login and level on that cluster. Writes are
+never allowed from another address. Nothing is allowed when the list is empty (the default).
+
+**Connect.** A card starts "not connected": browsers send a login to another address only when it
+asks for one, and the overview never makes a login window appear unasked. Connect on the card asks
+for it: the browser reuses the login of that cluster's WebUI if it is open in another tab, or shows
+its login window once. The card then fills in until the browser is closed. Firefox keeps logins
+separate per site: for clusters on different domains, it asks the login once on the overview even
+if the other WebUI is open.
+
+**HTTPS.** If this WebUI is HTTPS, the other clusters must be too: a browser blocks HTTP reads from
+an HTTPS page (the role refuses such a cluster when `bluebanquise_webui_https_only` is set).
+
+**Compatibility.** A cluster whose packs speak another contract is shown, not used for states. A
+BlueBanquise version outside `bluebanquise_webui_compatible_bluebanquise` (default `>=3.0,<4.0`) is
+shown with a warning, and used. About lists every cluster and its packs with their versions.
+
 ## How the map is colored
 
 Each pack gives a state for the hosts it knows: `ok`, `error`, `maintenance` or `unknown`. The
@@ -184,6 +228,9 @@ To update Swagger UI (for example after a security release):
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |
+| `bluebanquise_webui_clusters` | `[]` | Other clusters of the overview: `name`, `label`, `url` (WebUI base address). See [Several clusters](#several-clusters) |
+| `bluebanquise_webui_allowed_origins` | `[]` | WebUI addresses (`scheme://host[:port]`) of other clusters allowed to read the summaries. Shared by all packs |
+| `bluebanquise_webui_compatible_bluebanquise` | `>=3.0,<4.0` | BlueBanquise core versions this WebUI supports, shown in About. Shared by all packs |
 | `bluebanquise_federator_log_level` | `INFO` | Daemon log level |
 | `bluebanquise_federator_enable_services` | `bb_enable_services`, else `true` | Enable the service at boot |
 | `bluebanquise_federator_start_services` | `bb_start_services`, else `true` | Start (and restart on change) the service |

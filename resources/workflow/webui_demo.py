@@ -12,11 +12,13 @@ never show it as old data; --frozen writes the data once and never updates it.
 
 Run from the root of the repository, with the packages of tests/requirements.txt:
   python3 resources/workflow/webui_demo.py [--port 8180] [--bind 127.0.0.1] [--data <folder>] [--frozen]
+                                            [--peer <WebUI URL of another demo>] [--bluebanquise-version X.Y.Z]
 then open http://127.0.0.1:8180/ and log in with one of:
   admin / admin-pw   (admin)
   op    / op-pw      (operator: every page and action)
   view  / view-pw    (viewer: cluster overview and API explorer only)
-Stop it with Ctrl+C. Without --data, the data goes to a temporary folder, removed at exit; with
+Two demos started with --peer pointing at each other show each other as an other cluster (see
+"Several clusters" in the federator README). Stop it with Ctrl+C. Without --data, the data goes to a temporary folder, removed at exit; with
 --data, the folder is kept, and its data is created again at each start.
 """
 

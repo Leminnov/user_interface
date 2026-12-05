@@ -98,6 +98,17 @@ the demo passwords are public), `--data <folder>` (kept after the demo; by defau
 folder, removed at exit) and `--frozen` (data written once, never updated: pages then show old
 data after a few minutes). Stop it with Ctrl+C.
 
+To try several clusters, run two demos that declare each other with `--peer` (each is shown as an
+other cluster of the other, and allowed to read its summaries); `--bluebanquise-version` sets the
+BlueBanquise version a demo reports, to see the compatibility warning:
+
+```
+python3 resources/workflow/webui_demo.py --port 8180 --peer http://localhost:8181/webui/
+python3 resources/workflow/webui_demo.py --port 8181 --peer http://127.0.0.1:8180/webui/ --bluebanquise-version 2.9.0
+```
+
+Open http://127.0.0.1:8180/, then Connect on the peer's card (log in as `op` / `op-pw`).
+
 ## Testing a federator without the other packs
 
 `resources/workflow/webui_fake_pack.py` is a fake pack, for tests only (it accepts any user): it
