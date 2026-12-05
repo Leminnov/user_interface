@@ -83,10 +83,12 @@ def user_entry(name, role, password=None):
 
 @pytest.fixture
 def webui_users(tmp_path, monkeypatch):
-    """Returns setup(auth_module, users, users_d=None): writes users.yml (and users.d/*.yml) in
-    tmp_path and points the webui_auth module of a pack at them.
+    """Returns setup(auth_module, users, users_d=None, login=None, extra_d=None): writes users.yml
+    (and users.d/*.yml) in tmp_path and points the webui_auth module of a pack at them.
       users    {name: role}, or {name: entry} for a raw entry
-      users_d  {filename: {name: role or raw entry}}"""
+      users_d  {filename: {name: role or raw entry}}
+      login    the "login" mapping of users.yml (failed logins settings), none when None
+      extra_d  {filename: raw content} more users.d files"""
 
     def entries(users):
         result = {}
@@ -94,16 +96,21 @@ def webui_users(tmp_path, monkeypatch):
             result[name] = user_entry(name, value) if isinstance(value, str) else value
         return result
 
-    def setup(auth, users, users_d=None):
+    def setup(auth, users, users_d=None, login=None, extra_d=None):
         users_file = tmp_path / 'users.yml'
         users_folder = tmp_path / 'users.d'
         users_folder.mkdir(exist_ok=True)
-        users_file.write_text(yaml.safe_dump({'users': entries(users)}))
+        content = {'users': entries(users)}
+        if login is not None:
+            content['login'] = login
+        users_file.write_text(yaml.safe_dump(content))
         for filename, file_users in (users_d or {}).items():
             (users_folder / filename).write_text(yaml.safe_dump({'users': entries(file_users)}))
+        for filename, raw in (extra_d or {}).items():
+            (users_folder / filename).write_text(yaml.safe_dump(raw))
         monkeypatch.setattr(auth, 'USERS_FILE', str(users_file))
         monkeypatch.setattr(auth, 'USERS_FOLDER', str(users_folder))
-        monkeypatch.setattr(auth, 'users_cache', (None, {}))
+        monkeypatch.setattr(auth, 'users_cache', (None, {}, None))
         return users_file
 
     return setup

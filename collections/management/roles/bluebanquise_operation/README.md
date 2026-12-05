@@ -172,6 +172,9 @@ curl -u jdoe http://127.0.0.1/webui/operation/api/jobs/<job>
 | `bluebanquise_operation_power_delay` | `0` | `--delay` of bluebanquise-power: seconds between two hosts powered on or reset, against the power surge |
 | `bluebanquise_webui_packs` | Operation only | Packs of the menu, shared by all packs |
 | `bluebanquise_webui_users` | `[]` | WebUI users, shared by all packs |
+| `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
+| `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
+| `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |
 | `bluebanquise_operation_log_level` | `INFO` | Daemons log level |
 | `bluebanquise_operation_enable_services` | `bb_enable_services`, else `true` | Enable the services at boot |
 | `bluebanquise_operation_start_services` | `bb_start_services`, else `true` | Start (and restart on change) the services |

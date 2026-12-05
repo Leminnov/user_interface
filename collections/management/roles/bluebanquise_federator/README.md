@@ -139,6 +139,9 @@ basic authentication.
 | `bluebanquise_federator_api_port` | `8090` | WebUI daemon port, on `127.0.0.1` |
 | `bluebanquise_webui_packs` | the federator only | Packs of the menu and of the tiles: `name`, `label`. Shared by all packs |
 | `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role`. Shared by all packs |
+| `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
+| `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
+| `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |
 | `bluebanquise_federator_log_level` | `INFO` | Daemon log level |
 | `bluebanquise_federator_enable_services` | `bb_enable_services`, else `true` | Enable the service at boot |
 | `bluebanquise_federator_start_services` | `bb_start_services`, else `true` | Start (and restart on change) the service |

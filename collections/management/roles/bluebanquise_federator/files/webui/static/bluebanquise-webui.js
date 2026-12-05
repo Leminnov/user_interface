@@ -234,3 +234,25 @@ function switchTheme() {
 
 showThemeIcon();
 document.getElementById('theme-toggle').addEventListener('click', switchTheme);
+
+
+// ─── log out ────────────────────────────────────────────────────────────────────
+// A browser keeps Basic credentials until it is closed, and has no way to forget them on request.
+// The Log out button replaces them: it sends a request with the reserved user "logout", which the
+// packs accept for this request only (X-BlueBanquise-Logout header), so the browser keeps these
+// credentials instead of the real ones. The next page gets them, refuses them and asks for a
+// user and password. All packs share the same address and realm: this logs out of all of them.
+// XMLHttpRequest is used because it is the only API whose credentials the browsers keep: a fetch()
+// with an Authorization header does not change the credentials the browser remembers.
+
+function logout() {
+  const request = new XMLHttpRequest();
+  request.open('GET', window.location.origin + SCRIPT_ROOT + '/', true, 'logout', 'logout');
+  request.setRequestHeader('X-BlueBanquise-Logout', '1');
+  request.onloadend = function () {
+    window.location.href = './';
+  };
+  request.send();
+}
+
+document.getElementById('logout').addEventListener('click', logout);

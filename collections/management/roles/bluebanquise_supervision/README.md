@@ -506,6 +506,9 @@ are done under a per-host lock, so the daemons and the command line tool can wor
   or from a user can not forge a line, such as an `AUDIT` line.
 * An unknown user name gets its answer as slowly as a wrong password: the response time does not
   tell which user names exist.
+* Failed logins are throttled per client address, the Log out button ends the session in the
+  browser, and `bluebanquise_webui_https_only` keeps WebUI passwords off plain HTTP: see
+  [WebUI security](../../README.md#webui-security).
 
 ## Variables
 
@@ -526,6 +529,9 @@ are done under a per-host lock, so the daemons and the command line tool can wor
 | `bluebanquise_webui_packs` | this pack only | Packs of the WebUI left menu: `name`, `label`. Shared by all packs |
 | `bluebanquise_supervision_exporter_bind` / `_exporter_port` | `127.0.0.1` / `9810` | Prometheus exporter address |
 | `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` (`viewer`, `operator`, `admin`). Shared by all packs |
+| `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
+| `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
+| `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |
 | `bluebanquise_supervision_sudoers_commands` | `[]` | Commands the daemons user may run with sudo: full paths (as root), or `command` and `runas`, see [Actions](#actions) |
 | `bluebanquise_supervision_log_level` | `INFO` | Daemons log level |
 | `bluebanquise_supervision_enable_services` | `bb_enable_services`, else `true` | Enable services at boot |

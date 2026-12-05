@@ -48,17 +48,25 @@ TLS. Keep each pack self-contained and keep the duplicated files identical.
   daemons already reload it on change. Missing or invalid values fall back to the defaults, with
   an error in the log, the same way bad user entries are handled today. `users.d` files cannot
   set `login:`.
-- **Logout with sentinel credentials.** The "Log out" button calls `logout()` in
-  `bluebanquise-webui.js`. It sends a `fetch` to the pack root with
-  `Authorization: Basic <base64("logout:logout")>`. `check_request()` recognizes the user name
-  `logout` before any other check and answers 401 *without* `WWW-Authenticate`, so the browser
-  shows no prompt and does not count a failure. Firefox and Chromium then replace the cached
-  credentials for the origin. The page then navigates to `./`, which triggers a real 401 and the
-  prompt.
+- **Logout with sentinel credentials, chosen by testing in real browsers.** The "Log out" button
+  calls `logout()` in `bluebanquise-webui.js`. It sends an `XMLHttpRequest` opened with the user
+  name `logout` and the password `logout`, plus the header `X-BlueBanquise-Logout: 1`.
+  `check_request()` recognizes the user `logout` before any other check. With the header it
+  answers **200** (`{"message": "Logged out"}`, no data). Browsers keep the credentials of a
+  request that succeeds, so the cached real credentials are replaced. The page then goes to
+  `./`. Any request with the user `logout` and without the header gets 401 with
+  `WWW-Authenticate`, which shows the login prompt. Neither is a failed login.
+  - This was first designed as a `fetch()` with an explicit `Authorization` header answered by a
+    401 without `WWW-Authenticate`. That does not work: a `fetch()` header never replaces the
+    browser's cached credentials, and browsers only cache credentials after a success.
+  - Checked with Chromium 158 (Playwright) and Firefox 161 (Selenium) against the real Slurm and
+    operation pack apps on one origin. After Log out, no request carries the real user, and
+    opening the other pack gets 401 with the prompt (Firefox shows its "This site is asking you to
+    sign in" dialog). Safari/WebKit could not be installed behind this network's TLS proxy and
+    is still to check.
   - Alternative rejected: a cookie-based session. That is a new authentication scheme, out of
     scope.
-  - The behavior differs between browsers, so the page also says "If the login window does not
-    appear, close the browser." Firefox, Chromium and Safari behavior is checked in the tasks.
+  - The button tooltip says to close the browser if the login window does not appear.
   - `logout` becomes a reserved user name: the role `assert` and `load_users()` both refuse it.
 - **HTTPS redirect in Apache, per pack snippet**, rendered only when
   `bluebanquise_webui_https_only` is true:
@@ -72,11 +80,18 @@ TLS. Keep each pack self-contained and keep the duplicated files identical.
   </If>
   ```
 
-  If `%{HTTP_HOST}` cannot be expanded inside `RedirectMatch` on a supported Apache version, use
-  `mod_rewrite` (`RewriteCond`/`RewriteRule`) instead. The tasks decide this by running
-  `apachectl configtest` and a request against each OS (RHEL 9/10, Ubuntu 24.04/26.04, Debian 13,
-  Leap 16). `mod_headers` is enabled through `apache2_module` outside RedHat (RedHat loads it by
-  default).
+  As implemented, `<Location "<prefix>">` holds an `<If>` with `Redirect permanent
+  "https://%{HTTP_HOST}%{REQUEST_URI}"` (expression syntax, Apache 2.4.19 and later) and an
+  `<Else>` with the HSTS header. `<Location>` sections of the main server also apply to virtual
+  hosts, while `mod_rewrite` rules do not, so `mod_rewrite` is not used. Checked in containers
+  with `configtest` and curl on Rocky 9 (Apache 2.4.62), AlmaLinux 10 (2.4.63), Ubuntu 24.04
+  (2.4.58), Ubuntu 26.04 (2.4.66), Debian 13 and openSUSE Leap 16 (2.4.71):
+  - HTTP requests get a 301 to HTTPS with path and query kept;
+  - HTTPS and `X-Forwarded-Proto: https` requests are proxied, with HSTS;
+  - other paths (including `<prefix>x`) are untouched;
+  - with the option off, nothing changes.
+  `mod_headers` is enabled through `apache2_module` outside RedHat when the option is on (RedHat
+  loads it by default).
   - A client can send `X-Forwarded-Proto: https` over plain HTTP to skip the redirect. That only
     affects its own connection, so it is not a bypass of anyone else's protection.
 

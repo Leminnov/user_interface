@@ -18,7 +18,25 @@ Users
 
   The files are checked at every request, and read again as soon as one of them changes:
   users.yml is shared by every pack, and the role of one pack can change it without restarting
-  the daemons of the other packs.
+  the daemons of the other packs. The user name "logout" is reserved (see Logout below).
+
+Failed logins (users.yml only, bluebanquise_webui_login_* variables):
+
+    login:
+      max_failures: 10      # failed logins of one client address...
+      failure_window: 300   # ...within these seconds: the address then gets 429 for a while
+
+  Counted per daemon, in memory, per client address: the last X-Forwarded-For entry when the
+  request comes from Apache (127.0.0.1), as only this entry is written by Apache. A throttled
+  address gets 429 and Retry-After without any password check. A user name is never locked:
+  anyone could then lock out admin.
+
+Logout
+  A browser keeps Basic credentials until it is closed. The Log out button of the pages sends a
+  request with the reserved user "logout" (any password) and the X-BlueBanquise-Logout header: it
+  gets 200, so the browser keeps these credentials instead of the real ones. It gets no data and
+  no user. The next page sends them: any other request with the user "logout" gets 401 and the
+  login window. Neither counts as a failed login.
 
 Levels, each one can do everything the previous one can:
   viewer    cluster overview, and the summary of every pack
@@ -52,12 +70,16 @@ Print the hash of a password, for bluebanquise_webui_users:
   /usr/lib/bluebanquise/venv/bin/python3 webui_auth.py
 """
 
+import collections
 import getpass
 import glob
 import json
 import logging
+import math
 import os
 import sys
+import threading
+import time
 
 import yaml
 from flask import Response, g, jsonify, request
@@ -86,8 +108,24 @@ UNKNOWN_USER_HASH = generate_password_hash('unknown user')
 # Name of the pack using this module, for audit lines. Set by start().
 pack = None
 
-# Last users read, and the state of the files they were read from: (files state, users)
-users_cache = (None, {})
+# Last users and login settings read, and the state of the files they were read from:
+# (files state, users, login settings)
+users_cache = (None, {}, None)
+
+# Reserved user name of the Log out button
+LOGOUT_USER = 'logout'
+
+# Failed logins: default settings, when users.yml has none (or wrong ones)
+LOGIN_DEFAULTS = {'max_failures': 10, 'failure_window': 300}
+
+# Client addresses followed at most: the oldest one is forgotten first, so many addresses can
+# not make the daemon use more and more memory
+MAX_TRACKED_ADDRESSES = 10000
+
+# Failed logins: {address: deque of (time, user name)}, oldest address first. Guarded by
+# failures_lock: waitress serves requests from several threads.
+failures = collections.OrderedDict()
+failures_lock = threading.Lock()
 
 
 def start(pack_name):
@@ -103,19 +141,47 @@ def start(pack_name):
 # ─── users ──────────────────────────────────────────────────────────────────────
 
 def read_users_file(path):
-    """Users of one file, {name: {'password_hash': ..., 'role': ...}}, or {} when unreadable."""
+    """Content of one users file, a mapping, or {} when unreadable."""
     try:
         with open(path, 'r') as f:
             data = yaml.safe_load(f)
     except (OSError, yaml.YAMLError) as error:
         logging.error('Can not read WebUI users file %s: %s', path, error)
         return {}
-    if not isinstance(data, dict) or data.get('users') is None:
+    if not isinstance(data, dict):
+        return {}
+    return data
+
+
+def file_users(path, data):
+    """Users of one file, {name: {'password_hash': ..., 'role': ...}}."""
+    if data.get('users') is None:
         return {}
     if not isinstance(data['users'], dict):
         logging.error('WebUI users file %s: "users" must be a mapping of user names', path)
         return {}
     return data['users']
+
+
+def file_login_settings(path, data):
+    """Failed logins settings of users.yml: the defaults for a missing or wrong value."""
+    settings = dict(LOGIN_DEFAULTS)
+    login = data.get('login')
+    if login is None:
+        return settings
+    if not isinstance(login, dict):
+        logging.error('WebUI users file %s: "login" must be a mapping, defaults used', path)
+        return settings
+    for key in LOGIN_DEFAULTS:
+        if key not in login:
+            continue
+        value = login[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            logging.error('WebUI users file %s: login %s must be a positive integer, %d used',
+                          path, key, LOGIN_DEFAULTS[key])
+            continue
+        settings[key] = value
+    return settings
 
 
 def users_files_state(paths):
@@ -130,22 +196,28 @@ def users_files_state(paths):
     return state
 
 
-def load_users():
-    """All users: users.yml first, then users.d/*.yml in alphabetical order. A user already
-    defined in a previous file is ignored: a file of users.d can not replace a user of users.yml.
-    Files are read again only when one of them changed, so a mistake in a file is logged once,
-    not at every request."""
+def load_files():
+    """Users and failed logins settings, read again only when a file changed, so a mistake in a
+    file is logged once, not at every request. Returns (users, login settings)."""
     global users_cache
     paths = [USERS_FILE] + sorted(glob.glob(os.path.join(USERS_FOLDER, '*.yml')))
     state = users_files_state(paths)
     if state == users_cache[0]:
-        return users_cache[1]
+        return users_cache[1], users_cache[2]
 
     users = {}
+    login = dict(LOGIN_DEFAULTS)
     for path in paths:
-        for name, user in read_users_file(path).items():
+        data = read_users_file(path)
+        # Only users.yml sets the failed logins settings: they are shared by every pack
+        if path == USERS_FILE:
+            login = file_login_settings(path, data)
+        for name, user in file_users(path, data).items():
             if name in users:
                 logging.error('WebUI users file %s: user %s already defined, ignored', path, name)
+                continue
+            if name == LOGOUT_USER:
+                logging.error('WebUI users file %s: user name %s is reserved, ignored', path, name)
                 continue
             if not isinstance(user, dict) or not user.get('password_hash') or user.get('role') not in LEVELS:
                 logging.error('WebUI users file %s: user %s needs a password_hash and a role (%s), ignored',
@@ -153,9 +225,83 @@ def load_users():
                 continue
             users[name] = user
 
-    # One assignment: other threads see the old or the new users, never a mix
-    users_cache = (state, users)
-    return users
+    # One assignment: other threads see the old or the new files, never a mix
+    users_cache = (state, users, login)
+    return users, login
+
+
+def load_users():
+    """All users: users.yml first, then users.d/*.yml in alphabetical order. A user already
+    defined in a previous file is ignored: a file of users.d can not replace a user of users.yml."""
+    return load_files()[0]
+
+
+def login_settings():
+    """Failed logins settings of users.yml: {'max_failures': ..., 'failure_window': ...}."""
+    return load_files()[1]
+
+
+# ─── failed logins ──────────────────────────────────────────────────────────────
+
+def client_address():
+    """Address of the client. Behind Apache (the request comes from a loopback address), the last
+    X-Forwarded-For entry, the only one written by Apache: the entries before it come from the
+    client, which can write anything there."""
+    address = request.remote_addr or ''
+    if address in ('127.0.0.1', '::1') or address.startswith('127.'):
+        forwarded = request.headers.get('X-Forwarded-For', '')
+        last = forwarded.split(',')[-1].strip()
+        if last != '':
+            return last
+    return address
+
+
+def recent_failures(address, now, window):
+    """Failures of an address within the window, the older ones forgotten. Call with the lock."""
+    entries = failures.get(address)
+    if entries is None:
+        return None
+    while len(entries) > 0 and entries[0][0] <= now - window:
+        entries.popleft()
+    if len(entries) == 0:
+        del failures[address]
+        return None
+    return entries
+
+
+def throttled(address, settings):
+    """Seconds this address must wait before its next try, or 0."""
+    now = time.monotonic()
+    with failures_lock:
+        entries = recent_failures(address, now, settings['failure_window'])
+        if entries is None or len(entries) < settings['max_failures']:
+            return 0
+        # Free again when enough failures leave the window
+        oldest = entries[len(entries) - settings['max_failures']][0]
+        return max(1, math.ceil(oldest + settings['failure_window'] - now))
+
+
+def record_failure(address, name, settings):
+    """Count a failed login. Logs one warning when the address becomes throttled."""
+    now = time.monotonic()
+    with failures_lock:
+        entries = recent_failures(address, now, settings['failure_window'])
+        if entries is None:
+            entries = collections.deque()
+            failures[address] = entries
+            while len(failures) > MAX_TRACKED_ADDRESSES:
+                failures.popitem(last=False)
+        entries.append((now, name))
+        # Only the last max_failures entries matter
+        while len(entries) > settings['max_failures']:
+            entries.popleft()
+        count = len(entries)
+        names = sorted(set(entry[1] for entry in entries))
+    logging.warning('Authentication failed for user %r from %s', name, address)
+    if count == settings['max_failures']:
+        logging.warning('Failed logins: %s throttled for %ds after %d failures in %ds (user names: %s)',
+                        address, settings['failure_window'], count, settings['failure_window'],
+                        ', '.join(repr(name) for name in names))
 
 
 def password_ok(user, password):
@@ -187,10 +333,19 @@ def refuse(code, message):
     return jsonify({'error': message}), code
 
 
+def logged_out():
+    """Answer of the Log out button: 200, so the browser keeps the logout credentials instead of
+    the real ones (browsers keep the credentials of a request only when it succeeds)."""
+    return jsonify({'message': 'Logged out'}), 200
+
+
 def check_request(route_levels):
     """Run before every request of the pack. Returns None when the request can go on, or the
     answer refusing it:
-      401  no user, unknown user or wrong password (the browser then shows its login window)
+      200  the Log out button (see Logout above)
+      401  no user, unknown user or wrong password (the browser then shows its login window),
+           or the user logout
+      429  too many failed logins from this client address (Retry-After: seconds to wait)
       415  a write request (POST, PUT, PATCH, DELETE) not sent as JSON
       403  the user has not the level needed by the route, or the route has no valid level in
            route_levels
@@ -199,8 +354,20 @@ def check_request(route_levels):
     auth = request.authorization
     if auth is None:
         return login_required()
-    users = load_users()
     name = auth.username
+
+    # Log out button, then the next page: never a failed login
+    if name == LOGOUT_USER:
+        if request.headers.get('X-BlueBanquise-Logout') == '1':
+            return logged_out()
+        return login_required()
+
+    users, settings = load_files()
+    address = client_address()
+    wait = throttled(address, settings)
+    if wait > 0:
+        return jsonify({'error': 'Too many failed logins from {}, try again in {} seconds'.format(address, wait)}), 429, {'Retry-After': str(wait)}
+
     password = auth.password or ''
     if name in users:
         password_good = password_ok(users[name], password)
@@ -208,7 +375,7 @@ def check_request(route_levels):
         check_password_hash(UNKNOWN_USER_HASH, password)
         password_good = False
     if not password_good:
-        logging.warning('Authentication failed for user %r', name)
+        record_failure(address, name, settings)
         return login_required()
     g.user = {'name': name, 'role': users[name]['role']}
 

@@ -103,7 +103,8 @@
       - item['name'] is defined
       - item['password_hash'] | default('') | string | length > 0
       - item['role'] | default('') in ['viewer', 'operator', 'admin']
-    fail_msg: "bluebanquise_webui_users: each user needs a name, a password_hash and a role (viewer, operator or admin)"
+      - item['name'] | default('') != 'logout'
+    fail_msg: "bluebanquise_webui_users: each user needs a name, a password_hash and a role (viewer, operator or admin); the name logout is reserved (Log out button)"
     quiet: true
   loop: "{{ bluebanquise_webui_users | default([], true) }}"
   loop_control:
@@ -114,6 +115,17 @@
     that:
       - bluebanquise_webui_users | default([], true) | map(attribute='name') | unique | length == bluebanquise_webui_users | default([], true) | length
     fail_msg: "bluebanquise_webui_users: a user name is used twice"
+    quiet: true
+
+# Failed logins settings, shared by all WebUI packs (in users.yml)
+- name: "assert <|> Check WebUI failed logins settings"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_login_max_failures | default(10) is integer
+      - bluebanquise_webui_login_max_failures | default(10) > 0
+      - bluebanquise_webui_login_failure_window | default(300) is integer
+      - bluebanquise_webui_login_failure_window | default(300) > 0
+    fail_msg: "bluebanquise_webui_login_max_failures and bluebanquise_webui_login_failure_window must be positive integers"
     quiet: true
 
 - name: "file <|> Create WebUI users directories"
@@ -217,16 +229,24 @@
     fail_msg: "{{ bluebanquise_federator_apache_conf_path }} does not exist: apply the http_server role on this host first."
     quiet: true
 
-# On the RedHat family, httpd loads the proxy modules by default
+# On the RedHat family, httpd loads the proxy and headers modules by default. headers sends HSTS
+# when the WebUI is HTTPS only.
 - name: "apache2_module <|> Enable Apache proxy modules"
   community.general.apache2_module:
     name: "{{ item }}"
     state: present
-  loop:
-    - proxy
-    - proxy_http
+  loop: "{{ ['proxy', 'proxy_http'] + (['headers'] if bluebanquise_webui_https_only | default(false) | bool else []) }}"
   when: ansible_facts.os_family != 'RedHat'
   notify: service <|> Reload Apache for bluebanquise-federator
+
+# Shared by all WebUI packs: the password of a WebUI user is sent with every request
+- name: "debug <|> Warn when the WebUI is served over plain HTTP"
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: bluebanquise_webui_https_only is not set: the WebUI may be served over plain HTTP,
+      where WebUI passwords are sent unencrypted with every request. Set up TLS in Apache (or a
+      proxy in front of it), then set bluebanquise_webui_https_only to true.
+  when: not (bluebanquise_webui_https_only | default(false) | bool)
 
 - name: "template <|> Render Apache configuration"
   ansible.builtin.template:

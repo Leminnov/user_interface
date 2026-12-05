@@ -14,6 +14,12 @@ the same variable, so the file is the same whichever role writes it last.
 # Users of every BlueBanquise WebUI pack (bluebanquise_webui_users), read by webui_auth.py at
 # every request. Levels: viewer, operator, admin.
 
+# Failed logins: a client address with max_failures failed logins within failure_window seconds
+# gets 429 until enough of them are older (bluebanquise_webui_login_* variables)
+login:
+  max_failures: {{ bluebanquise_webui_login_max_failures | default(10) | int }}
+  failure_window: {{ bluebanquise_webui_login_failure_window | default(300) | int }}
+
 users:
 {% for user in bluebanquise_webui_users | default([], true) %}
   {{ user['name'] | to_json }}: {"password_hash": {{ user['password_hash'] | to_json }}, "role": {{ user['role'] | to_json }}}
