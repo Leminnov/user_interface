@@ -17,4 +17,4 @@
 ## 4. Demo, docs and verification
 
 - [x] 4.1 `webui_demo.py`: a `--peer` option to run two instances that declare each other; README sections (several clusters, allowed origins, HTTPS). Verify the demo tests pass.
-- [ ] 4.2 Browser check (Chromium and Firefox, light and dark): cards in every case above; a write from another origin blocked; every text at WCAG AA. Save screenshots for review. Verify all pass.
+- [x] 4.2 Browser check (Chromium and Firefox, light and dark): cards in every case above; a write from another origin blocked; every text at WCAG AA. Save screenshots for review. Verify all pass.

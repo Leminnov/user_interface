@@ -102,6 +102,25 @@ Plain HTTP only.
 Decision gate: the design needs a change before going on (challenge on request, and a Connect
 action on each cluster card), or one of the fallbacks. Asked to the user.
 
+## As implemented
+
+- `webui_auth.py` (duplicated): `CROSS_ORIGIN_ROUTES` (`get_summary`, `get_packs`), origins read
+  and validated at start (a wrong entry is logged and left out), an `after_request` hook adding the
+  permission headers (also on 401) and `Vary: Origin`, and the 401 without challenge unless
+  `login=1`. 17 unit tests, including writes, preflights, unlisted and look-alike origins.
+- The federator's `GET /api/packs` (pack list and versions) and `GET /api/about` (now with the
+  clusters) are described in its OpenAPI file; the `login` parameter is described on every summary.
+- Cards: error ranks before maintenance for a whole cluster; a warning shared by the whole cluster
+  (one BlueBanquise version) is shown once, in the versions line, not on every pack line.
+- Demo: `--peer` and `--bluebanquise-version` run two clusters locally.
+- Final checks: Chromium 16/16 on the cards (not connected without any window, logged in to the
+  other WebUI only, Connect, silent reads, cluster stopped, WCAG AA light and dark) and Firefox
+  across sites (no window unasked, Connect asks the login; typing in that window cannot be
+  scripted, the card filling in afterwards is checked in Chromium); writes from the other cluster
+  blocked against the real code (JSON: no preflight permission; text/plain: refused, c001
+  unchanged); every text at WCAG AA in light, dark and the four dark styles; earlier checks and
+  both test suites pass. Plain HTTP only: HTTPS between clusters is not tested here.
+
 ## Risks / Trade-offs
 
 - [Cross-origin reads expose summaries to listed origins' scripts] → Only listed origins, only
