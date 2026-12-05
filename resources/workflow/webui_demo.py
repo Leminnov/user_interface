@@ -309,23 +309,27 @@ DEMO_BLUEBANQUISE_VERSION = '3.4.1'
 # ─── the demo application ───────────────────────────────────────────────────────
 
 def peer_settings(peer):
-    """Settings of a demo with a peer (--peer <WebUI base URL of another demo>): the peer is an
-    other cluster on the overview, and its origin may read the summaries."""
+    """Settings of every pack of a demo with a peer (--peer <WebUI base URL of another demo>): the
+    peer is an other cluster (overview cards, cluster list of the top bar), and its origin may read
+    the summaries."""
     if not peer:
-        return {}, {}
+        return {}
     url = peer if peer.endswith('/') else peer + '/'
     parts = urllib.parse.urlsplit(url)
     origin = '{}://{}'.format(parts.scheme, parts.netloc)
-    return {'clusters': [{'name': 'peer', 'label': 'Peer cluster ({})'.format(parts.netloc), 'url': url}]}, {'allowed_origins': [origin]}
+    return {'clusters': [{'name': 'peer', 'label': 'Peer cluster ({})'.format(parts.netloc), 'url': url}], 'allowed_origins': [origin]}
 
 
-def build_app(folder, peer=None, bluebanquise_version=None):
+def build_app(folder, peer=None, bluebanquise_version=None, cluster_label=None):
     """Write the demo data in folder, and return one WSGI application serving every pack under
     /webui/<pack>/ (/ and /webui/ open the cluster overview, and /webui/logged-out is the
     logged-out page, as the federator Apache snippet does). peer: the WebUI base URL of another
     demo, shown as an other cluster and allowed to read the summaries; bluebanquise_version: the
-    BlueBanquise core version this demo reports."""
-    federator_extra, every_pack_extra = peer_settings(peer)
+    BlueBanquise core version this demo reports; cluster_label: this demo's name in the cluster
+    list."""
+    every_pack_extra = peer_settings(peer)
+    if cluster_label:
+        every_pack_extra['cluster_label'] = cluster_label
     data = Data(folder)
     write_users(data)
     pack_data = {
@@ -348,8 +352,6 @@ def build_app(folder, peer=None, bluebanquise_version=None):
                                 'bluebanquise_version': bluebanquise_version or DEMO_BLUEBANQUISE_VERSION,
                                 'compatible_bluebanquise': COMPATIBLE_BLUEBANQUISE}, **settings)
         module.settings.update(every_pack_extra)
-        if role == 'bluebanquise_federator':
-            module.settings.update(federator_extra)
         module.webui_auth.allowed_origins = module.webui_auth.read_origins(module.settings.get('allowed_origins'))
         module.hosts = hosts
         module.app.template_folder = os.path.join(files, 'webui', 'templates')
@@ -397,7 +399,8 @@ def main():
     if args.data:
         os.makedirs(folder, exist_ok=True)
     try:
-        app = build_app(folder, peer=args.peer, bluebanquise_version=args.bluebanquise_version)
+        app = build_app(folder, peer=args.peer, bluebanquise_version=args.bluebanquise_version,
+                        cluster_label='Demo cluster ({}:{})'.format('localhost' if args.bind == '127.0.0.1' else args.bind, args.port) if args.peer else None)
         if not args.frozen:
             threading.Thread(target=keep_current, args=(folder,), daemon=True).start()
         print('BlueBanquise WebUI demo: http://{}:{}/'.format('127.0.0.1' if args.bind == '127.0.0.1' else args.bind, args.port))

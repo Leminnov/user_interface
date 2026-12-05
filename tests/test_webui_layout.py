@@ -152,3 +152,28 @@ def test_logo_links_to_the_cluster_overview(demo, path):
     links = [attrs for tag, attrs, chain in page.elements if tag == 'a' and 'webui-brand' in attrs.get('class', '').split()]
     assert len(links) == 1
     assert links[0]['href'] == '../cluster/' and links[0]['aria-label'] == 'BlueBanquise, cluster overview'
+
+
+def test_no_cluster_list_without_other_clusters(demo):
+    """specs/webui-cluster-switcher: a single cluster shows no cluster button"""
+    for path in PAGES:
+        assert 'cluster-switch' not in parse(demo, path).ids, path
+
+
+@pytest.mark.parametrize('path', PAGES)
+def test_cluster_list_in_the_top_bar(tmp_path, monkeypatch, path):
+    """specs/webui-cluster-switcher: this cluster, current, then the other clusters' overviews"""
+    monkeypatch.chdir(REPOSITORY)
+    client = Client(webui_demo.build_app(str(tmp_path), peer='https://mgmt2.example.com/webui', cluster_label='HPC 1'))
+    page = Page()
+    page.feed(client.get(path, headers=basic('op')).get_data(as_text=True))
+    chain = page.ids['cluster-switch'][0]
+    assert inside(chain, 'header', 'webui-topbar') and inside(chain, 'nav', 'webui-session')
+    links = [attrs for tag, attrs, chain in page.elements if tag == 'a' and inside(chain, 'ul', 'webui-cluster-list')]
+    assert [link['href'] for link in links] == ['../cluster/', 'https://mgmt2.example.com/webui/cluster/']
+    assert links[0].get('aria-current') == 'page'
+    texts = [text for text, chain in page.texts if inside(chain, 'ul', 'webui-cluster-list')]
+    assert texts == ['HPC 1', '(this cluster)', 'Peer cluster (mgmt2.example.com)']
+    # The cluster button comes before Display
+    ids = [attrs.get('id') for tag, attrs, chain in page.elements if tag == 'details']
+    assert ids == ['cluster-switch', 'display-settings', 'user-menu']

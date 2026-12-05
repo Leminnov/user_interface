@@ -18,6 +18,8 @@ Values given by the pack to every page:
   level      level of the logged in user: viewer, operator or admin
   collection_version      version of the WebUI collection (About)
   compatible_bluebanquise range of BlueBanquise core versions this WebUI supports (About)
+  webui_clusters          other clusters (bluebanquise_webui_clusters): {name, label, url}
+  cluster_label           name of this cluster in the cluster list
   host       host of a host page (optional)
 
 Logo: the iceberg of the official BlueBanquise logo (bluebanquise/documentation,
@@ -69,6 +71,25 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
   <header class="webui-topbar">
     <a class="webui-brand title is-5 mb-0" href="../cluster/" aria-label="BlueBanquise, cluster overview"><svg class="webui-logo" aria-hidden="true" focusable="false" viewBox="0 0 135.3 135.3"><g transform="translate(-36.52 -45.80)" stroke-linejoin="round"><path d="m 117,66 c -0.7,-1.1 -1.4,-2.2 -1.5,-2.5 l -0.3,-0.5 0.6,-0.4 c 0.3,-0.2 0.6,-0.4 0.7,-0.3 0.1,0.1 2,5.7 1.9,5.7 -0,0 -0.6,-0.9 -1.3,-1.9 z" fill="#108bde" opacity="0.3"/><path d="m 100.5,62.8 c -1.8,-1.1 -3.4,-2.1 -3.4,-2.1 -0,-0 1.5,-2.9 3.3,-6.3 l 3.3,-6.2 0.1,2.7 c 0.2,5.9 0.2,14 0.1,14 -0.1,-0 -1.6,-0.9 -3.5,-2 z" fill="#108bde" opacity="0.3"/><path d="m 93.3,64.7 c -2.2,-2.4 -2.8,-3.1 -2.6,-3.2 0.3,-0.3 3.9,-2.3 3.9,-2.2 0.1,0.1 1.6,8.1 1.5,8.3 -0,0.1 -1.3,-1.2 -2.8,-2.9 z" fill="#108bde" opacity="0.3"/><path d="m 80.7,67 c -3,-1.8 -5.5,-3.4 -5.4,-3.4 0.1,-0.2 8.8,-8.2 8.9,-8.2 0.1,0 0.2,2.5 0.6,5.2 0.4,2.7 0.9,6 1.1,7.3 0.2,1.3 0.3,2.4 0.3,2.4 -0,-0 -2.5,-1.5 -5.5,-3.3 z" fill="#108bde" opacity="0.3"/><path d="m 67.7,69.8 c -1.4,-0.5 -2.6,-1 -2.8,-1.1 -0.2,-0.1 0.4,-0.6 3.3,-3.2 2,-1.7 3.6,-3.1 3.6,-3.1 0,0 -1.4,7.7 -1.6,8.3 -0,0.1 -1,-0.2 -2.6,-0.9 z" fill="#108bde" opacity="0.3"/><path d="m 99,166.1 c -0,-0.2 -0.9,-3.5 -1.8,-7.5 l -1.7,-7.2 2.5,-11.3 c 1.4,-6.2 2.5,-11.3 2.5,-11.3 0,0 -0.3,8 -0.6,17.8 -0.3,9.8 -0.6,18.2 -0.7,18.8 -0,0.7 -0.1,1 -0.1,0.8 z" fill="#108bde"/><path d="m 83.7,143.8 -1.1,-2.4 0.6,-2.7 c 0.3,-1.5 0.8,-3.9 1.1,-5.3 l 0.6,-2.6 0,7.7 c 0,4.2 -0,7.7 -0,7.7 -0,0 -0.5,-1.1 -1.1,-2.4 z" fill="#108bde"/><path d="m 85,163.4 c -2.1,-8.5 -3.9,-15.6 -3.9,-15.7 -0.1,-0.1 0.9,-5.6 1.1,-6.2 0,-0.1 0.6,1.1 1.2,2.6 0.6,1.5 1.2,2.9 1.3,3 0.2,0.3 0.7,0.3 0.9,-0.1 0.1,-0.1 0.6,-1.8 1.1,-3.8 0.9,-3.3 0.9,-3.5 1,-2.8 0.1,3.4 1.2,37.7 1.2,38 -0,0.2 -1.8,-6.6 -3.9,-15.2 z" fill="#108bde"/><path d="m 73.2,156.8 -3,-10.7 2.1,-9.9 c 1.2,-5.6 2.1,-9.8 2.1,-9.6 0.1,1.1 2.1,41.1 2.1,41.3 -0,0.1 -1.7,-5.2 -3.4,-11.1 z" fill="#108bde"/><path d="m 125.1,94.3 -22.3,78.8 2.3,-31.5 -5.9,27.5 1.5,-43.6 -11.4,55.1 -1.5,-41.9 -2.6,9.4 v -20.8 l -8.5,43.6 -2.1,-46.9 -5.9,26.9 -24.6,-74.7 14.1,-10.3 12.3,5 1.8,-9.4 14.4,9.1 -2.3,-15.8 12.3,13.5 -1.8,-9.4 9.4,6.2 -0.3,-18.7 15.8,24.6 -3.2,-9.4 12.9,14.6" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="m 72.3,61.6 -7.6,6.8" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="m 84.3,54.9 -8.9,8.4" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="m 94.9,59 -4.2,2.3" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M 103.9,46.4 97.4,60.1" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="m 116.5,61.6 -2,1.5" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="m 70.2,146.1 6.4,24.3" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="m 85.2,148 -2.6,-6.7" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M 89.3,180.5 81.3,148.4" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M 99.3,169.1 95.4,151.4" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="m 44.2,76.3 120,0" fill="none" stroke="#108bde" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/></g></svg><span class="webui-brand-text"><span class="webui-brand-blue">Blue</span><span class="webui-brand-grey">Banquise</span></span></a>
     <nav class="webui-session" aria-label="Session">
+      {% if webui_clusters %}
+      <!-- Cluster list: this cluster and the other ones (bluebanquise_webui_clusters) -->
+      <details class="webui-popover webui-cluster-switch" id="cluster-switch">
+        <summary class="button is-small" title="Cluster: {{ cluster_label }}. Go to another cluster" aria-label="Cluster: {{ cluster_label }}, other clusters">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+          <span class="webui-cluster-name">{{ cluster_label }}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="webui-popover-panel box">
+          <p class="menu-label mb-2">Clusters</p>
+          <ul class="webui-cluster-list">
+            <li><a href="../cluster/" aria-current="page" class="is-current">{{ cluster_label }} <span class="is-size-7">(this cluster)</span></a></li>
+            {% for other in webui_clusters %}
+            <li><a href="{{ other.url if other.url.endswith('/') else other.url ~ '/' }}cluster/">{{ other.label }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </details>
+      {% endif %}
       <!-- Display settings, saved in the browser: theme and state colors -->
       <details class="webui-popover webui-settings" id="display-settings">
         <summary class="button is-small" title="Display: theme and state colors" aria-label="Display settings">

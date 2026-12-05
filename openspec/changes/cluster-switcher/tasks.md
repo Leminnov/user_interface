@@ -2,7 +2,7 @@
 
 ## 1. Cluster list
 
-- [ ] 1.1 Every pack's settings template: `clusters` and `cluster_label`; every daemon gives them to the pages; `webui_base.html` (federator copy, then the three others): the cluster button and list; `bluebanquise-webui.css`: its styles and phone rule; the demo's `--peer` gives the list to every pack. Layout tests: the list and its links with clusters declared, no button without. Verify the duplicated files check, unit tests and linters pass.
+- [x] 1.1 Every pack's settings template: `clusters` and `cluster_label`; every daemon gives them to the pages; `webui_base.html` (federator copy, then the three others): the cluster button and list; `bluebanquise-webui.css`: its styles and phone rule; the demo's `--peer` gives the list to every pack. Layout tests: the list and its links with clusters declared, no button without. Verify the duplicated files check, unit tests and linters pass.
 
 ## 2. Verification
 

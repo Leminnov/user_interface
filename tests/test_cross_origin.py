@@ -157,7 +157,7 @@ def test_demo_peer_settings():
     spec = importlib.util.spec_from_file_location('webui_demo', os.path.join(REPOSITORY, 'resources', 'workflow', 'webui_demo.py'))
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
-    federator_extra, every_pack = demo.peer_settings('http://localhost:8181/webui')
-    assert federator_extra == {'clusters': [{'name': 'peer', 'label': 'Peer cluster (localhost:8181)', 'url': 'http://localhost:8181/webui/'}]}
-    assert every_pack == {'allowed_origins': ['http://localhost:8181']}
-    assert demo.peer_settings(None) == ({}, {})
+    assert demo.peer_settings('http://localhost:8181/webui') == {
+        'clusters': [{'name': 'peer', 'label': 'Peer cluster (localhost:8181)', 'url': 'http://localhost:8181/webui/'}],
+        'allowed_origins': ['http://localhost:8181']}
+    assert demo.peer_settings(None) == {}

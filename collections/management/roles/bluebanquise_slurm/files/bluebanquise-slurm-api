@@ -384,6 +384,8 @@ def page(template, **values):
         version=settings['version'],
         collection_version=settings.get('collection_version'),
         compatible_bluebanquise=settings.get('compatible_bluebanquise', ''),
+        webui_clusters=settings.get('clusters') or [],
+        cluster_label=settings.get('cluster_label') or 'This cluster',
         packs=settings['webui_packs'],
         pack_menu=[],
         user=g.user['name'],

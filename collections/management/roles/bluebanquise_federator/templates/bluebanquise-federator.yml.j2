@@ -14,8 +14,10 @@ version: {{ bluebanquise_federator_role_version }}
 # Versions shown in About, and the BlueBanquise range this WebUI supports
 collection_version: {{ bluebanquise_federator_collection_version | to_json }}
 bluebanquise_version: {{ (bluebanquise_webui_bluebanquise_version | default('', true) or none) | to_json }}
-# Other clusters shown on the overview (their WebUI base address, read by the browser)
+# Other clusters: overview cards and the cluster list of the top bar (WebUI base addresses), and
+# the name of this cluster in that list
 clusters: {{ bluebanquise_webui_clusters | default([]) | to_json }}
+cluster_label: {{ bluebanquise_webui_cluster_label | default('This cluster') | to_json }}
 # WebUI addresses of other clusters allowed to read the summaries (cross-origin reads)
 allowed_origins: {{ bluebanquise_webui_allowed_origins | default([]) | to_json }}
 compatible_bluebanquise: {{ bluebanquise_webui_compatible_bluebanquise | default(bluebanquise_federator_compatible_bluebanquise) | to_json }}
