@@ -93,6 +93,9 @@ async function loadHost() {
     }
     if (data.probes.ssh === false) {
       text = text + ' - SSH connection failed';
+      if (data.probes.ssh_error) {
+        text = text + ': ' + data.probes.ssh_error;
+      }
     }
     probeInfo.textContent = text;
     for (const name of Object.keys(data.probes.probes)) {

@@ -6,3 +6,18 @@ RedirectMatch "^/webui/?$" "{{ bluebanquise_federator_url_prefix }}/"
 RedirectMatch "^{{ bluebanquise_federator_url_prefix }}$" "{{ bluebanquise_federator_url_prefix }}/"
 ProxyPass "{{ bluebanquise_federator_url_prefix }}/" "http://127.0.0.1:{{ bluebanquise_federator_api_port }}{{ bluebanquise_federator_url_prefix }}/"
 ProxyPassReverse "{{ bluebanquise_federator_url_prefix }}/" "http://127.0.0.1:{{ bluebanquise_federator_api_port }}{{ bluebanquise_federator_url_prefix }}/"
+{% if bluebanquise_webui_https_only | default(false) | bool %}
+
+# HTTPS only (bluebanquise_webui_https_only): the WebUI password is sent with every request, so
+# plain HTTP requests are redirected to HTTPS before reaching the daemon. A request that is
+# already HTTPS at a proxy in front of Apache (X-Forwarded-Proto: https) is not redirected. HSTS
+# then makes browsers use HTTPS for this host for one year (see README to undo it).
+<Location "{{ bluebanquise_federator_url_prefix }}">
+  <If "%{HTTPS} != 'on' && %{HTTP:X-Forwarded-Proto} != 'https'">
+    Redirect permanent "https://%{HTTP_HOST}%{REQUEST_URI}"
+  </If>
+  <Else>
+    Header always set Strict-Transport-Security "max-age=31536000"
+  </Else>
+</Location>
+{% endif %}

@@ -41,16 +41,15 @@ import drift  # noqa: E402
 
 
 def ssh_command(settings, host_conf, hostname, timeout):
-    """ssh command line to reach a host. Host keys are not checked nor stored: hosts are
-    reinstalled often, and a changed key must not stop the supervision."""
+    """ssh command line to reach a host. Host keys are checked as ssh_host_key_checking says
+    (common.ssh_host_key_options): not at all by default, as hosts are reinstalled often."""
     return [
         'ssh',
         '-i', settings['ssh_key_path'],
         '-l', host_conf['ssh_username'],
         '-o', 'BatchMode=yes',
         '-o', 'ConnectTimeout={}'.format(timeout),
-        '-o', 'StrictHostKeyChecking=no',
-        '-o', 'UserKnownHostsFile=/dev/null',
+    ] + common.ssh_host_key_options(settings, hostname) + [
         '-o', 'LogLevel=ERROR',
         hostname,
     ]
@@ -181,12 +180,15 @@ def probe_host(settings, host_conf, hostname, request_id):
         if probe_name.startswith('ssh_'):
             needs_ssh = True
     ssh_ok = None
+    ssh_error = None
     if needs_ssh:
         exit_code, stdout, stderr = run_command(
             hostname, ssh_command(settings, host_conf, hostname, settings['ssh_gate_timeout']) + ['true'],
             settings['ssh_gate_timeout'] + 5)
         ssh_ok = exit_code == 0
-        logging.info('[%s] SSH gate: %s', hostname, 'OK' if ssh_ok else 'FAILED ' + stderr.strip())
+        if not ssh_ok:
+            ssh_error = common.ssh_gate_error(settings, hostname, stderr)
+        logging.info('[%s] SSH gate: %s', hostname, 'OK' if ssh_ok else 'FAILED ' + ssh_error)
 
     failed = []
     if ssh_ok is False:
@@ -210,6 +212,7 @@ def probe_host(settings, host_conf, hostname, request_id):
         'finished': common.now(),
         'request_id': request_id,
         'ssh': ssh_ok,
+        'ssh_error': ssh_error,
         'failed': failed,
         'probes': results,
     }
@@ -301,10 +304,17 @@ def main():
     common.setup_logging(args.log_level or 'INFO')
     settings = common.load_settings(args.settings)
     common.setup_logging(args.log_level or settings['log_level'])
+    try:
+        ssh_mode = common.ssh_host_key_mode(settings)
+    except ValueError as e:
+        logging.error('Invalid settings in %s: %s', args.settings, e)
+        sys.exit(1)
     common.drop_privileges(settings['user'])
     hosts = common.load_hosts(settings)
 
     logging.info('bluebanquise-supervision-probe starting')
+    logging.info('SSH host keys: %s%s', ssh_mode,
+                 '' if ssh_mode == 'off' else ' (known hosts: {})'.format(settings['ssh_known_hosts_file']))
     logging.info('Hosts: %d, loop interval: %ds, threads: %d',
                  len(hosts), settings['loop_interval'], settings['thread_pool_size'])
 

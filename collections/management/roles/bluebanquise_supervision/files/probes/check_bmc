@@ -18,6 +18,7 @@ Critical/Warning entries, so a stale entry from months ago does not raise an err
 Exit 0 / "OK: ..." when healthy, exit 2 / "CRITICAL: ..." otherwise.
 """
 
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -66,10 +67,16 @@ def load_bmc_config(hostname):
 # ─── IPMI ───────────────────────────────────────────────────────────────────────
 
 def ipmitool(bmc, args, timeout=15):
+    """Run ipmitool on the BMC. The password goes through the IPMI_PASSWORD environment variable
+    (ipmitool -E), never on the command line: command lines are readable by every local user
+    (ps, /proc/<pid>/cmdline), the environment only by the same user and root. Same as the IPMI
+    plugin of bluebanquise-power."""
     cmd = ['timeout', str(timeout), 'ipmitool', '-I', 'lanplus',
-           '-H', bmc['address'], '-U', bmc['user'], '-P', bmc['password']] + args
+           '-H', bmc['address'], '-U', str(bmc['user']), '-E'] + args
+    environment = dict(os.environ)
+    environment['IPMI_PASSWORD'] = str(bmc['password'])
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = subprocess.run(cmd, capture_output=True, text=True, env=environment)
         return result.returncode, result.stdout, result.stderr
     except OSError as e:
         return -1, '', 'Could not run ipmitool: {}'.format(e)
@@ -127,16 +134,30 @@ def redfish_get(bmc, endpoint, timeout=15):
     except ImportError:
         print('CRITICAL: Python module requests is missing, needed for Redfish (bluebanquise-venv 1.2.2 or later)')
         sys.exit(2)
-    requests.packages.urllib3.disable_warnings()
     from requests.auth import HTTPBasicAuth
+
+    # BMCs nearly always use self-signed certificates: not verified, as in bluebanquise-power,
+    # unless the admin gives the CA that signed them (bluebanquise_supervision_bmc_ca_bundle)
+    verify = bmc.get('ca_bundle') or False
+    if verify is False:
+        requests.packages.urllib3.disable_warnings()
 
     url = 'https://{}/redfish/v1/{}'.format(bmc['address'], endpoint.lstrip('/'))
     try:
         response = requests.get(url, auth=HTTPBasicAuth(bmc['user'], bmc['password']),
-                                verify=False, timeout=timeout)
+                                verify=verify, timeout=timeout)
         if response.status_code != 200:
             return None, 'HTTP {} for {}'.format(response.status_code, url)
         return response.json(), None
+    except requests.exceptions.SSLError as e:
+        # The TLS handshake failed: no request, so no credentials, was sent. Nothing else can be
+        # read from this BMC either.
+        if verify is False:
+            print('CRITICAL: TLS connection to BMC {} failed: {}'.format(bmc['address'], e))
+        else:
+            print('CRITICAL: certificate verification of BMC {} failed (CA bundle {}): {}'.format(
+                bmc['address'], verify, e))
+        sys.exit(2)
     except requests.exceptions.RequestException as e:
         return None, str(e)
 

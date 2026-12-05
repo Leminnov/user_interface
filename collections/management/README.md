@@ -26,6 +26,42 @@ before any pack role.
   events and maintenance of every host, with a WebUI (`/webui/supervision/`), a REST API, a command
   line tool and a Prometheus exporter.
 
+## WebUI security
+
+All packs share one login (HTTP Basic, users of `bluebanquise_webui_users`), checked by every
+daemon on every request. These inventory variables are shared by all packs, set them once (for
+example in `group_vars/all`):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within the window, after which it gets `429 Too Many Requests` |
+| `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted |
+| `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP requests of the WebUI to HTTPS, and send HSTS |
+
+**Failed logins.** A client address (as seen by Apache) with too many failed logins gets `429`
+and `Retry-After`, without any password check, until its oldest failures leave the window. Every
+pack daemon counts on its own, in memory: an address gets at most `max_failures` tries per daemon,
+and a restart forgets the counts. A user name is never locked, so nobody can lock `admin` out.
+Each failure is logged with its address. When an address gets throttled, one warning lists the
+user names it tried. Many users behind one address (NAT, jump host) share its count: raise the
+limits if needed.
+
+**Log out.** The Log out button, in the left menu, makes the browser forget the WebUI password of
+every pack at once (they share the address and realm). The next page asks for a user and password
+again. Tested with Chromium 158 and Firefox 161. If the login window does not show up, close the
+browser. The user name `logout` is reserved for this.
+
+**HTTPS.** The browser sends the WebUI password with every request: serve the WebUI over HTTPS.
+The roles do not set up TLS. Set it up in Apache (`mod_ssl` and a certificate), or in a proxy in
+front of Apache that sends `X-Forwarded-Proto: https`. Then set
+`bluebanquise_webui_https_only: true`: plain HTTP requests under each pack prefix are redirected
+to HTTPS (`301`), and HTTPS answers carry `Strict-Transport-Security: max-age=31536000`. Until
+then, every pack role warns that WebUI passwords may travel unencrypted.
+
+HSTS makes browsers use HTTPS for this host for one year, even if HTTPS is turned off later. To go
+back to HTTP, first serve `Strict-Transport-Security: max-age=0` over HTTPS for a while, so that
+browsers forget it, then set `bluebanquise_webui_https_only: false`.
+
 ## Duplicated files
 
 Some files are the same in every pack: the login module (`webui_auth.py`), the page layout
@@ -48,3 +84,30 @@ python3 resources/workflow/check_duplicated_files.py
 answers the summary routes of the federator contract with what a JSON file says, so a test can
 show a pack with old data, an unknown contract or a hung daemon (stop it with `kill -STOP`). See
 its header to run it behind Apache.
+
+## Development
+
+CI (`.github/workflows/ci.yml`) runs these checks on every pull request and on every push to
+`main`. Run them from the root of the repository before committing, in a Python virtual
+environment:
+
+```
+# Static analysis (same configuration as bluebanquise/bluebanquise)
+pip install -r tests/requirements-lint.txt
+ansible-galaxy collection install community.general
+flake8 collections/management resources/workflow tests --statistics --ignore E501,E226,W503
+yamllint -c .yamllint collections/
+ansible-lint collections/
+
+# Duplicated WebUI files
+python3 resources/workflow/check_duplicated_files.py
+
+# Unit tests: no root, network, Slurm or BMC needed (CI runs them on Python 3.9 and 3.13)
+pip install -r tests/requirements.txt
+python3 -m pytest
+```
+
+The unit tests (`tests/`) load each pack daemon from its role, with the `lib` folder of that role,
+and cover the checks that protect Slurm, the BMCs and the files: users and levels, JSON writes,
+audit lines, nodesets, Slurm reasons, the Slurm node wrapper, job ids, the drift check, SSH host
+keys of the supervision probes, BMC credentials and the documented drain action.

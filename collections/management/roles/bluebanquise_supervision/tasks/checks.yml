@@ -1,0 +1,70 @@
+---
+# Checks of the inventory, run before anything is changed on the host.
+
+- name: "assert <|> Check SSH host key checking mode"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_supervision_ssh_host_key_mode in ['off', 'accept-new', 'strict']
+    fail_msg: >-
+      bluebanquise_supervision_ssh_host_key_checking must be "off", accept-new or strict
+      (quote "off"), not {{ bluebanquise_supervision_ssh_host_key_checking }}
+    quiet: true
+
+- name: "assert <|> Check known_hosts file of the strict mode"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_supervision_ssh_known_hosts_file is defined
+      - bluebanquise_supervision_ssh_known_hosts_file is string
+      - bluebanquise_supervision_ssh_known_hosts_file is match('/')
+    fail_msg: >-
+      bluebanquise_supervision_ssh_host_key_checking strict needs
+      bluebanquise_supervision_ssh_known_hosts_file: the absolute path of a known_hosts file on
+      the management host, listing the SSH host keys of the supervised hosts
+    quiet: true
+  when: bluebanquise_supervision_ssh_host_key_mode == 'strict'
+
+- name: "assert <|> Check BMC CA bundle path"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_supervision_bmc_ca_bundle is string
+      - bluebanquise_supervision_bmc_ca_bundle is match('/')
+    fail_msg: "bluebanquise_supervision_bmc_ca_bundle must be the absolute path of a CA bundle file on the management host"
+    quiet: true
+  when: bluebanquise_supervision_bmc_ca_bundle is defined
+
+# Each entry: a full path (run as root), or {command: <full path>, runas: <user>}. A sudoers line
+# breaks or grants more with a new line, a comma (list of commands) or a backslash: refused.
+- name: "assert <|> Check sudo commands"
+  ansible.builtin.assert:
+    that:
+      - (item if item is string else item['command'] | default('')) is string
+      - (item if item is string else item['command'] | default('')) is match('/')
+      - (item if item is string else item['command']) is not search('[,\\\\\n]')
+      - item is string or (item['runas'] | default('root') | string) is match('^[a-z_][a-z0-9_-]*$')
+    fail_msg: >-
+      bluebanquise_supervision_sudoers_commands: each entry is a full path (run as root) or
+      {command: <full path>, runas: <user>}, without comma, backslash or new line
+    quiet: true
+  loop: "{{ bluebanquise_supervision_sudoers_commands }}"
+  loop_control:
+    label: "{{ item if item is string else item['command'] | default('?') }}"
+
+# Allowed, but give more than an action needs: scontrol can set a whole partition down or cancel
+# every job, a shell or any root command can do anything
+- name: "debug <|> Warn about broad sudo commands"
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: bluebanquise_supervision_sudoers_commands allows {{ command }} as {{ runas }}.
+      This gives the supervision user more than an action needs. To drain a node from an action,
+      allow the Slurm node wrapper as the SlurmUser instead (see the README, Actions).
+  vars:
+    command: "{{ item if item is string else item['command'] }}"
+    runas: "{{ 'root' if item is string else item['runas'] | default('root') }}"
+    executable: "{{ command.split() | first }}"
+  when: >-
+    (executable | basename) == 'scontrol'
+    or (executable | basename) in ['sh', 'bash', 'dash', 'zsh', 'ksh', 'csh', 'tcsh', 'fish', 'su', 'sudo', 'env', 'python', 'python3', 'perl']
+    or (runas == 'root' and not executable.startswith('/usr/lib/bluebanquise/'))
+  loop: "{{ bluebanquise_supervision_sudoers_commands }}"
+  loop_control:
+    label: "{{ command }}"

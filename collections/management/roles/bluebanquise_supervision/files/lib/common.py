@@ -122,6 +122,66 @@ def drop_privileges(user):
                   user, pw.pw_uid, pw.pw_gid, grp.getgrgid(pw.pw_gid).gr_name)
 
 
+# ─── SSH host keys ──────────────────────────────────────────────────────────────
+#   off         host keys are neither checked nor stored (hosts are reinstalled often)
+#   accept-new  a host key is stored at first contact, a changed key is refused: after a
+#               reinstall, run "bluebanquise-supervision forget-host-key <nodeset>"
+#   strict      only keys listed in the known_hosts file given by the admin are accepted
+
+SSH_HOST_KEY_MODES = ['off', 'accept-new', 'strict']
+
+# Text of ssh errors when a host key is refused
+SSH_HOST_KEY_ERRORS = ['REMOTE HOST IDENTIFICATION HAS CHANGED', 'Host key verification failed']
+
+
+def ssh_host_key_mode(settings):
+    """Host key checking mode of the settings (off when missing: settings written by an older
+    role). Raises ValueError for an unknown mode or a mode needing a missing known_hosts file."""
+    mode = settings.get('ssh_host_key_checking') or 'off'
+    if mode not in SSH_HOST_KEY_MODES:
+        raise ValueError('ssh_host_key_checking must be one of {}, not {!r}'.format(
+            ', '.join(SSH_HOST_KEY_MODES), mode))
+    if mode != 'off' and not settings.get('ssh_known_hosts_file'):
+        raise ValueError('ssh_host_key_checking {} needs ssh_known_hosts_file'.format(mode))
+    return mode
+
+
+def ssh_host_key_options(settings, hostname):
+    """ssh options checking host keys as the settings ask. BatchMode stays on in every mode (set
+    by the caller): a key question can never hang a probe.
+    Keys are stored and looked up under the supervised host name (HostKeyAlias), whatever name
+    or address ssh really connects to: the ssh_client role may rewrite c001 into c001-ice1-1
+    (Hostname %h-<network>), and forget-host-key removes keys by supervised host name."""
+    mode = ssh_host_key_mode(settings)
+    if mode == 'off':
+        return ['-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null']
+    if mode == 'accept-new':
+        checking = 'accept-new'
+    else:
+        checking = 'yes'
+    return ['-o', 'StrictHostKeyChecking=' + checking,
+            '-o', 'UserKnownHostsFile=' + settings['ssh_known_hosts_file'],
+            '-o', 'HostKeyAlias=' + hostname]
+
+
+def ssh_gate_error(settings, hostname, stderr):
+    """Short reason of a failed SSH gate, for probes.yml and the pages: the last line ssh wrote,
+    and what to do when a host key was refused."""
+    lines = [line.strip() for line in stderr.splitlines() if line.strip() != '' and not line.startswith('@@@')]
+    message = lines[-1] if lines else 'SSH connection failed'
+    host_key_refused = False
+    for text in SSH_HOST_KEY_ERRORS:
+        if text in stderr:
+            host_key_refused = True
+    if host_key_refused:
+        mode = ssh_host_key_mode(settings)
+        if mode == 'accept-new':
+            message = message + ' (host key changed: if the host was reinstalled, run "bluebanquise-supervision forget-host-key {}")'.format(hostname)
+        elif mode == 'strict':
+            message = message + ' (host key not in {}: add its current key there)'.format(settings['ssh_known_hosts_file'])
+    return message
+
+
 def now():
     """Local time with UTC offset, to the second: 2026-11-05T10:15:00+01:00"""
     return datetime.now().astimezone().isoformat(timespec='seconds')

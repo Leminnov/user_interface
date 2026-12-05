@@ -1,0 +1,9 @@
+# Unit tests: pytest, and the modules the pack daemons import (bluebanquise-venv provides them on
+# a cluster). Upper bounds stop at the next major version.
+pytest>=8,<10
+Flask>=3,<4
+Werkzeug>=3,<4
+waitress>=3,<4
+PyYAML>=6,<7
+ClusterShell>=1.9,<2
+requests>=2.31,<3

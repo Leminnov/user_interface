@@ -1,0 +1,5 @@
+# Static analysis tools, as run by CI (.github/workflows/ci.yml). Pinned to a major version: a
+# new major release may add rules, bump it on purpose.
+flake8>=7,<8
+yamllint>=1.35,<2
+ansible-lint>=26,<27

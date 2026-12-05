@@ -1,0 +1,4 @@
+---
+# Oldest ansible-core still supported upstream (ansible-lint refuses older ones). RHEL 9 ships
+# 2.14: the roles work with it, with a "does not support" warning (see README).
+requires_ansible: ">=2.15.0"

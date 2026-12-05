@@ -21,7 +21,6 @@ authors:
   - Lucas Santos <lucassouzasantos@gmail.com>
   - Giacomo Mc Evoy <gino.mcevoy@gmail.com>
   - Thiago Cardozo <thiago.cardozo@yahoo.com.br>
-  - Matthieu Isoard <indigoping4cgmi@gmail.com>
   - David Pieters <davidpieters22@gmail.com>
   - Pierre Gay <pierre.gay@u-bordeaux.fr>
   - Alexandra Darrieutort <alexandra.darrieutort@u-bordeaux.fr>
@@ -72,7 +71,9 @@ tags:
 # L(specifiers,https://python-semanticversion.readthedocs.io/en/latest/#requirement-specification). Multiple version
 # range specifiers can be set and are separated by ','
 dependencies:
-  "community.general": "*"
+  # community.general.apache2_module (pack roles). 9.x is the newest major supporting ansible-core
+  # 2.14 (RHEL 9), 14.x the newest tested: raise the upper bound after testing a new major.
+  "community.general": ">=9.0.0,<15.0.0"
 
 # The URL of the originating SCM repository
 repository: https://github.com/bluebanquise/bluebanquise
@@ -90,4 +91,6 @@ issues: https://github.com/bluebanquise/bluebanquise/issues
 # artifact. A pattern is matched from the relative path of the file or directory of the collection directory. This
 # uses 'fnmatch' to match the files or directories. Some directories and files like 'galaxy.yml', '*.pyc', '*.retry',
 # and '.git' are always filtered
-build_ignore: []
+build_ignore:
+  - "**/__pycache__"
+  - "**/*.pyc"
