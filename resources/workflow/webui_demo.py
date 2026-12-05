@@ -288,7 +288,8 @@ def keep_current(folder):
 
 def build_app(folder):
     """Write the demo data in folder, and return one WSGI application serving every pack under
-    /webui/<pack>/ (/ and /webui/ open the cluster overview, as the federator Apache snippet does)."""
+    /webui/<pack>/ (/ and /webui/ open the cluster overview, and /webui/logged-out is the
+    logged-out page, as the federator Apache snippet does)."""
     data = Data(folder)
     write_users(data)
     pack_data = {
@@ -311,9 +312,17 @@ def build_app(folder):
         module.app.template_folder = os.path.join(files, 'webui', 'templates')
         apps['/webui/' + prefix] = module.app
 
+    logged_out = os.path.abspath(os.path.join(ROLES, 'bluebanquise_federator', 'files', 'public', 'logged-out.html'))
+
     def root(environ, start_response):
         if environ.get('PATH_INFO', '/') in ('/', '/webui', '/webui/'):
             return redirect('/webui/cluster/')(environ, start_response)
+        # As the federator Apache snippet: the logged-out page, static, without login
+        if environ.get('PATH_INFO') == '/webui/logged-out':
+            with open(logged_out, 'rb') as f:
+                page = f.read()
+            start_response('200 OK', [('Content-Type', 'text/html; charset=utf-8')])
+            return [page]
         start_response('404 Not Found', [('Content-Type', 'text/plain')])
         return [b'Not found: the WebUI is under /webui/\n']
 

@@ -63,6 +63,7 @@
     - /usr/lib/bluebanquise
     - "{{ bluebanquise_federator_lib_path }}"
     - "{{ bluebanquise_federator_lib_path }}/lib"
+    - "{{ bluebanquise_federator_lib_path }}/public"
 
 # Configuration: written by root only, readable by the daemon user.
 - name: "file <|> Create configuration directory"
@@ -171,6 +172,15 @@
     mode: '0644'
     directory_mode: '0755'
   notify: service <|> Restart bluebanquise-federator
+
+# Logged-out page (Log out of the user menu): static, served by Apache without login, no data
+- name: "copy <|> Copy logged-out page"
+  ansible.builtin.copy:
+    src: public/logged-out.html
+    dest: "{{ bluebanquise_federator_lib_path }}/public/logged-out.html"
+    owner: root
+    group: root
+    mode: '0644'
 
 # Served by the daemon at GET /api/openapi.yaml, read at each request: no restart needed
 - name: "copy <|> Copy OpenAPI description"

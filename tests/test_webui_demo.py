@@ -114,3 +114,14 @@ def test_refresh_without_probes(demo_folder):
     before = demo.get('/webui/supervision/api/hosts/c001', headers=auth('op')).get_json()['probes']['finished']
     webui_demo.refresh_data(folder, time.time() + 600, probes=False)
     assert demo.get('/webui/supervision/api/hosts/c001', headers=auth('op')).get_json()['probes']['finished'] == before
+
+
+def test_logged_out_page(demo):
+    """specs/webui-user-menu: the logged-out page needs no login, holds no cluster data, and its
+    Log in link goes back to the cluster overview"""
+    response = demo.get('/webui/logged-out')
+    assert response.status_code == 200 and response.mimetype == 'text/html'
+    page = response.get_data(as_text=True)
+    assert 'You are logged out' in page and 'href="cluster/"' in page
+    for host in ('c001', 'c007', 'gpu02', 'login1'):
+        assert host not in page
