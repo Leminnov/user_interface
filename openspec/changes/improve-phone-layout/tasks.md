@@ -11,4 +11,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Browser check with the demo, Chromium at 390×844 and 1280×800, on every page of the four packs: no page wider than the window; legends inside the window; menu under 60px high on phones and unchanged on desktop; count numbers on one line. Save screenshots for review. Verify all pass.
+- [x] 3.1 Browser check with the demo, Chromium at 390×844 and 1280×800, on every page of the four packs: no page wider than the window; legends inside the window; menu under 60px high on phones and unchanged on desktop; count numbers on one line. Save screenshots for review. Verify all pass.
