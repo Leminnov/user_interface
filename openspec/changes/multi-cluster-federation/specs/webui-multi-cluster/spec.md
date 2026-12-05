@@ -13,7 +13,7 @@ address). With none declared, the overview SHALL look and behave as before.
 
 #### Scenario: Two clusters declared
 - **WHEN** the administrator declares clusters "hpc2" and "lab"
-- **THEN** the overview shows a Clusters section with one card each, after the local packs
+- **THEN** every page shows the cluster list in the top bar, with hpc2 and lab
 
 ### Requirement: Cross-origin reads only where allowed
 A pack SHALL answer cross-origin requests only from the origins its administrator lists, only for
@@ -40,30 +40,30 @@ another cluster unless the user asked to connect to it.
 
 #### Scenario: Overview loads, not connected
 - **WHEN** the overview of hpc1 loads and the user is not connected to hpc2
-- **THEN** no login window appears, and hpc2's card offers Connect
+- **THEN** no login window appears, and hpc2's entry in the cluster list offers Connect
 
-### Requirement: Cluster cards
-Each declared cluster SHALL have a card on the overview with its overall state (the most important
-state of its compatible packs), each pack's state, its versions and compatibility, and a link to
-that cluster's WebUI. A cluster that cannot be read SHALL say why: not connected (with a Connect
-button), not answering, or not allowing this WebUI.
+### Requirement: Cluster states in the cluster list
+The cluster list of the top bar SHALL show, for each declared cluster, its overall state (the most
+important state of its compatible packs) when the list is opened, and a link to that cluster's
+WebUI. A cluster that cannot be read SHALL say why: not connected (with a Connect button), or not
+answering / not allowing this WebUI.
 
 #### Scenario: Cluster stopped
-- **WHEN** lab's management host does not answer
-- **THEN** lab's card says it does not answer, and the other cards are unaffected
+- **WHEN** lab's management host does not answer and the user opens the cluster list
+- **THEN** lab's entry says it does not answer, and the other entries are unaffected
 
 ### Requirement: Connect to a cluster
-The Connect button of a card SHALL make one read that asks for a login: the browser reuses a login
-it holds for that cluster, or asks for one once. The card SHALL then fill in, and stay filled
-until the browser forgets the login.
+The Connect button of a cluster's entry SHALL make the cluster's reads ask for a login: the
+browser reuses a login it holds for that cluster, or asks for one once. The entry SHALL then show
+the cluster's state, until the browser forgets the login.
 
 #### Scenario: Connect after logging in to the cluster's own WebUI
-- **WHEN** the user logged in to "lab" in another tab, then presses Connect on lab's card
-- **THEN** the card fills in (in Firefox, for a cluster on another domain, the browser asks for lab's login once)
+- **WHEN** the user logged in to "lab" in another tab, then presses Connect on lab's entry
+- **THEN** the entry shows lab's state (in Firefox, for a cluster on another domain, the browser asks for lab's login once)
 
 #### Scenario: Connect without any login
-- **WHEN** the user presses Connect on lab's card without having logged in to lab
-- **THEN** the browser asks for lab's user and password, and the card fills in after login
+- **WHEN** the user presses Connect on lab's entry without having logged in to lab
+- **THEN** the browser asks for lab's user and password, and the entry shows lab's state after login
 
 ### Requirement: Per-cluster compatibility
 Every pack of every cluster SHALL be checked with the compatibility rule of
@@ -73,4 +73,4 @@ versions and compatibility.
 
 #### Scenario: Cluster on an older BlueBanquise
 - **WHEN** "lab" runs packs deployed with bluebanquise 2.9.0 and the range is >=3.0,<4.0
-- **THEN** lab's card and About show a warning, and its states are still shown
+- **THEN** About shows a warning for lab's packs, and lab's state is still shown in the cluster list
