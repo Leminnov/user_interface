@@ -20,10 +20,10 @@
     </div>
   </div>
   <div class="buttons">
-    <button class="button is-primary" id="button-probe" onclick="probeNow()">Probe now</button>
-    <button class="button is-danger" onclick="acknowledge()">Acknowledge error</button>
-    <button class="button is-link" onclick="startMaintenance()">Start maintenance</button>
-    <button class="button is-link is-soft" onclick="stopMaintenance()">Stop maintenance</button>
+    <button class="button is-link" id="button-probe" onclick="probeNow()">Probe now</button>
+    <button class="button" id="button-acknowledge" onclick="acknowledge()">Acknowledge error</button>
+    <button class="button" id="button-maintenance-start" onclick="startMaintenance()">Start maintenance</button>
+    <button class="button" id="button-maintenance-stop" onclick="stopMaintenance()">Stop maintenance</button>
     <button class="button" onclick="addNote()">Add note</button>
   </div>
 </div>
@@ -57,6 +57,12 @@ const STATE_TAGS = {
 
 // ─── load: fill the page fields one by one ─────────────────────────────────────
 
+function setAvailable(id, available, reason) {
+  const button = document.getElementById(id);
+  button.disabled = !available;
+  button.title = available ? '' : reason;
+}
+
 async function loadHost() {
   const data = await apiRequest('GET', 'api/hosts/' + encodeURIComponent(HOST));
 
@@ -80,6 +86,13 @@ async function loadHost() {
   } else {
     document.getElementById('latched-info').classList.add('is-hidden');
   }
+
+  // Actions that do not apply to the current state are disabled, with the reason. Before the
+  // first load they stay enabled, and the server still checks: a click between two refreshes gets
+  // its message (409).
+  setAvailable('button-acknowledge', data.summary.latched, 'No error to acknowledge');
+  setAvailable('button-maintenance-start', !data.maintenance.active, 'Already in maintenance');
+  setAvailable('button-maintenance-stop', data.maintenance.active, 'Not in maintenance');
 
   const probeInfo = document.getElementById('probe-info');
   const probes = document.getElementById('probes');

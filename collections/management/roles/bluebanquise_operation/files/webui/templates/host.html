@@ -14,9 +14,9 @@
   <p class="mb-4">BMC: <span id="host-bmc"></span> (<span id="host-protocol"></span>)</p>
   <div class="buttons mb-0">
     <span class="mr-2">Power:</span>
-    <button class="button is-success" onclick="powerAction('on')">On</button>
-    <button class="button is-danger" onclick="powerAction('off')">Off</button>
-    <button class="button is-warning" onclick="powerAction('reset')">Reset</button>
+    <button class="button" onclick="powerAction('on')">On</button>
+    <button class="button is-danger is-outlined" onclick="powerAction('off')">Off</button>
+    <button class="button is-danger is-outlined" onclick="powerAction('reset')">Reset</button>
     <span class="ml-5 mr-2">Next boot (BMC):</span>
     <button class="button" onclick="bootAction('pxe')">PXE</button>
     <button class="button" onclick="bootAction('disk')">Disk</button>
