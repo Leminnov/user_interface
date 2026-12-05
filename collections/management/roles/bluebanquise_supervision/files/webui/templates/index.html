@@ -7,26 +7,26 @@
 
 <!-- Global report: filled by loadHosts() -->
 <div class="columns is-mobile is-multiline">
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">OK</p>
       <p class="title has-text-success" id="count-ok">-</p>
     </div>
   </div>
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">Error</p>
       <p class="title has-text-danger" id="count-error">-</p>
     </div>
   </div>
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">Maintenance</p>
       <p class="title has-text-link" id="count-maintenance">-</p>
     </div>
   </div>
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">Never probed</p>
       <p class="title has-text-grey" id="count-unknown">-</p>
     </div>
@@ -34,25 +34,25 @@
 </div>
 
 <!-- View, filters and legend -->
-<div class="level">
-  <div class="level-left">
-    <div class="level-item">
+<div class="webui-toolbar">
+  <div class="webui-toolbar-group">
+    <div class="webui-toolbar-item">
       <div class="buttons has-addons mb-0">
         <button class="button is-small" id="view-map" onclick="setView('map')">Map</button>
         <button class="button is-small" id="view-list" onclick="setView('list')">List</button>
       </div>
     </div>
-    <div class="level-item">
+    <div class="webui-toolbar-item">
       <label class="checkbox mr-4"><input type="checkbox" id="filter-error" onchange="loadHosts()"> Only hosts in error</label>
       <label class="checkbox"><input type="checkbox" id="filter-maintenance" onchange="loadHosts()"> Only hosts in maintenance</label>
     </div>
   </div>
-  <div class="level-right">
-    <div class="level-item">
-      <span class="tile-host state-ok"></span>&nbsp;ok&nbsp;&nbsp;
-      <span class="tile-host state-error"></span>&nbsp;error&nbsp;&nbsp;
-      <span class="tile-host state-maintenance"></span>&nbsp;maintenance&nbsp;&nbsp;
-      <span class="tile-host state-unknown"></span>&nbsp;never probed
+  <div class="webui-toolbar-group">
+    <div class="webui-toolbar-item">
+      <span class="webui-legend-item"><span class="tile-host state-ok"></span> ok</span>
+      <span class="webui-legend-item"><span class="tile-host state-error"></span> error</span>
+      <span class="webui-legend-item"><span class="tile-host state-maintenance"></span> maintenance</span>
+      <span class="webui-legend-item"><span class="tile-host state-unknown"></span> never probed</span>
     </div>
   </div>
 </div>

@@ -308,3 +308,13 @@ function logout() {
 }
 
 document.getElementById('logout').addEventListener('click', logout);
+
+
+// ─── menu on phones ─────────────────────────────────────────────────────────────
+// Under 769 pixels the menu is one row that scrolls sideways (bluebanquise-webui.css): with many
+// packs the current one may be off screen. Show it, without moving the page.
+
+const currentPack = document.querySelector('.webui-menu a.is-active');
+if (currentPack && window.matchMedia('(max-width: 768px)').matches) {
+  currentPack.scrollIntoView({inline: 'nearest', block: 'nearest'});
+}

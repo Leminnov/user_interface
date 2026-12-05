@@ -78,6 +78,45 @@
   }
 }
 
+/* Phones and narrow windows: the menu is one row above the page, which scrolls sideways when the
+   packs do not fit (bluebanquise-webui.js scrolls the current pack into view). A pack's own pages
+   follow it on the same row. The "Packs" label and the version line are hidden: nothing else is,
+   and nothing is behind a tap. */
+@media screen and (max-width: 768px) {
+  .webui-menu {
+    border-right: none;
+    border-bottom: 1px solid var(--bulma-border-weak);
+  }
+
+  .webui-menu .menu {
+    padding: 0.5rem 0.75rem !important;
+  }
+
+  .webui-menu .menu-label,
+  .webui-menu .webui-version {
+    display: none;
+  }
+
+  .webui-menu .menu-list {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .webui-menu .menu-list li {
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  .webui-menu .menu-list li ul {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0 0 0 0.25rem;
+    padding-left: 0.25rem;
+  }
+}
+
 /* The page column may shrink below the width of its content (a flex item does not by default):
    without this, a wide table or output pushes the whole page past the right edge of the screen. */
 .webui-page {
@@ -103,6 +142,49 @@
 .notification.is-soft {
   --bulma-notification-background-l: var(--bulma-soft-l);
   --bulma-notification-color-l: var(--bulma-soft-invert-l);
+}
+
+/* ─── toolbars: filters and legends above a map ─────────────────────────────────── */
+/* A wrapping row instead of Bulma's level, whose items never wrap and overflow on a phone. Groups
+   go left and right on wide screens, one under the other when they do not fit. A legend entry
+   (square and its words) never breaks; entries wrap as a whole. */
+.webui-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.webui-toolbar.mb-2 {
+  margin-bottom: 0.5rem;
+}
+
+.webui-toolbar-group,
+.webui-toolbar-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
+
+.webui-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+/* ─── count cards ─────────────────────────────────────────────────────────────── */
+/* Two cards per row on a phone (is-half-mobile): the numbers ("240 / 472") are smaller and stay on
+   one line. */
+@media screen and (max-width: 768px) {
+  .webui-count .title {
+    font-size: 1.5rem;
+    white-space: nowrap;
+  }
 }
 
 /* ─── disruptive actions: red outline, readable in both themes ──────────────────── */

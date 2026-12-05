@@ -2,12 +2,12 @@
 
 ## 1. Shared CSS
 
-- [ ] 1.1 In `bluebanquise-webui.css` (federator copy, then the three others), add `.webui-toolbar` (wrapping flex row), the phone rules for `.webui-count` numbers, and the phone menu (one row that scrolls sideways; "Packs" label and version hidden). In `bluebanquise-webui.js`, scroll the current pack into view on phones. Verify the duplicated files check passes.
+- [x] 1.1 In `bluebanquise-webui.css` (federator copy, then the three others), add `.webui-toolbar` (wrapping flex row), the phone rules for `.webui-count` numbers, and the phone menu (one row that scrolls sideways; "Packs" label and version hidden). In `bluebanquise-webui.js`, scroll the current pack into view on phones. Verify the duplicated files check passes.
 
 ## 2. Templates
 
-- [ ] 2.1 Count cards: add `is-half-mobile` to the card columns and `webui-count` to the card boxes in the supervision, slurm and operation `index.html` and the federator `index.html`. Verify the unit tests pass.
-- [ ] 2.2 Replace each legend/filter `level` with `div.webui-toolbar` (federator `index.html` and `host.html`; supervision, slurm and operation `index.html`). Verify the unit tests pass, and that the JavaScript still finds its elements (no id changes).
+- [x] 2.1 Count cards: add `is-half-mobile` to the card columns and `webui-count` to the card boxes in the supervision, slurm and operation `index.html` and the federator `index.html`. Verify the unit tests pass.
+- [x] 2.2 Replace each legend/filter `level` with `div.webui-toolbar` (federator `index.html` and `host.html`; supervision, slurm and operation `index.html`). Verify the unit tests pass, and that the JavaScript still finds its elements (no id changes).
 
 ## 3. Verification
 

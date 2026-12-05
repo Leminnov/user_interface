@@ -7,26 +7,26 @@
 
 <!-- Counts: filled by loadHosts() -->
 <div class="columns is-mobile is-multiline">
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">Power on</p>
       <p class="title has-text-success" id="count-on">-</p>
     </div>
   </div>
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">Power off</p>
       <p class="title" id="count-off">-</p>
     </div>
   </div>
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">BMC error</p>
       <p class="title has-text-danger" id="count-error">-</p>
     </div>
   </div>
-  <div class="column">
-    <div class="box has-text-centered">
+  <div class="column is-half-mobile">
+    <div class="box has-text-centered webui-count">
       <p class="heading">Not read yet</p>
       <p class="title has-text-grey" id="count-unknown">-</p>
     </div>
@@ -55,18 +55,18 @@
 </div>
 
 <!-- Map: one box per function group, one tile per host. Legend on the right. -->
-<div class="level">
-  <div class="level-left">
-    <div class="level-item">
+<div class="webui-toolbar">
+  <div class="webui-toolbar-group">
+    <div class="webui-toolbar-item">
       <label class="checkbox"><input type="checkbox" id="click-adds" checked> Click on a host adds it to Hosts (else opens its page)</label>
     </div>
   </div>
-  <div class="level-right">
-    <div class="level-item">
-      <span class="tile-host state-ok"></span>&nbsp;on&nbsp;&nbsp;
-      <span class="tile-host has-background-grey-dark"></span>&nbsp;off&nbsp;&nbsp;
-      <span class="tile-host state-error"></span>&nbsp;BMC error&nbsp;&nbsp;
-      <span class="tile-host state-unknown"></span>&nbsp;not read yet, or old
+  <div class="webui-toolbar-group">
+    <div class="webui-toolbar-item">
+      <span class="webui-legend-item"><span class="tile-host state-ok"></span> on</span>
+      <span class="webui-legend-item"><span class="tile-host has-background-grey-dark"></span> off</span>
+      <span class="webui-legend-item"><span class="tile-host state-error"></span> BMC error</span>
+      <span class="webui-legend-item"><span class="tile-host state-unknown"></span> not read yet, or old</span>
     </div>
   </div>
 </div>
