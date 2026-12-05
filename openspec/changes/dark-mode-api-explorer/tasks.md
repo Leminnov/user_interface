@@ -6,7 +6,7 @@
 
 ## 2. Remaining contrast
 
-- [ ] 2.1 Run the measurement script in both themes; for each kind of element still under WCAG AA, add a `#swagger-ui` rule with a measured darker (light) or lighter (dark) shade of Swagger UI's color. Verify the script reports zero failures in both themes.
+- [x] 2.1 Run the measurement script in both themes; for each kind of element still under WCAG AA, add a `#swagger-ui` rule with a measured darker (light) or lighter (dark) shade of Swagger UI's color. Verify the script reports zero failures in both themes.
 
 ## 3. Verification
 

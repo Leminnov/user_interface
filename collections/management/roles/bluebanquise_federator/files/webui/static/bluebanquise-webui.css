@@ -269,6 +269,75 @@ html.dark-mode #swagger-ui .swagger-ui {
   background-color: transparent;
 }
 
+/* Texts of Swagger UI still under WCAG AA (4.5:1), each measured on its own background: the
+   nearest shade of Swagger UI's color that reaches 4.6:1. Light mode: darker shades, only outside
+   the dark theme, which has its own colors there. */
+html:not(.dark-mode) #swagger-ui .opblock.opblock-get .opblock-summary-method {
+  background: #0172e3;
+}
+
+html:not(.dark-mode) #swagger-ui .opblock.opblock-post .opblock-summary-method {
+  background: #258559;
+}
+
+html:not(.dark-mode) #swagger-ui .opblock.opblock-delete .opblock-summary-method {
+  background: #eb0707;
+}
+
+html:not(.dark-mode) #swagger-ui .opblock.opblock-put .opblock-summary-method {
+  background: #ad6103;
+}
+
+html:not(.dark-mode) #swagger-ui .opblock.opblock-patch .opblock-summary-method {
+  background: #15836a;
+}
+
+html:not(.dark-mode) #swagger-ui .btn.execute {
+  background-color: #2274d4;
+  border-color: #2274d4;
+}
+
+html:not(.dark-mode) #swagger-ui .btn.authorize,
+html:not(.dark-mode) #swagger-ui .btn.authorize svg {
+  border-color: #258559;
+  color: #258559;
+}
+
+html:not(.dark-mode) #swagger-ui .btn.cancel {
+  border-color: #da0000;
+  color: #da0000;
+}
+
+html:not(.dark-mode) #swagger-ui .parameter__in,
+html:not(.dark-mode) #swagger-ui .parameter__extension {
+  color: #6c6c6c;
+}
+
+html:not(.dark-mode) #swagger-ui .parameter__name.required span,
+html:not(.dark-mode) #swagger-ui .parameter__name.required::after {
+  color: #d90000;
+}
+
+html:not(.dark-mode) #swagger-ui .info a {
+  color: #2274d4;
+}
+
+/* Dark mode: lighter shades */
+html.dark-mode #swagger-ui .opblock .opblock-section-header .try-out__btn.cancel {
+  border-color: #ff6c6c;
+  color: #ff6c6c;
+}
+
+html.dark-mode #swagger-ui .header-col {
+  color: #e4e6e6;
+}
+
+/* Numbers of the JSON examples: the syntax highlighter colors them rgb(211, 99, 99) in an inline
+   style, 3.5:1 on its dark code background in both themes */
+#swagger-ui .microlight span[style*="211, 99, 99"] {
+  color: #dd8585 !important;
+}
+
 /* ─── host states, same colors in every pack ─────────────────────────────────── */
 
 
