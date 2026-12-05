@@ -13,4 +13,4 @@
 
 ## 3. Repository README
 
-- [ ] 3.1 Rewrite the root `README.md`: purpose, layout (`collections/management`, `resources/workflow`, `tests`, `openspec`), relation to `bluebanquise/bluebanquise`, install from a built archive, links to the collection and pack READMEs, development commands, license. Verify every command and link in it works from a fresh clone.
+- [x] 3.1 Rewrite the root `README.md`: purpose, layout (`collections/management`, `resources/workflow`, `tests`, `openspec`), relation to `bluebanquise/bluebanquise`, install from a built archive, links to the collection and pack READMEs, development commands, license. Verify every command and link in it works from a fresh clone.
