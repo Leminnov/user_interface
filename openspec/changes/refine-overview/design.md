@@ -30,6 +30,20 @@ clusters (the list); no loss: states and Connect stay available.
   Connect button (the reads asking for the login, as on the former cards), or "does not answer".
   Read on opening only: no cross-origin reads on every page load.
 
+## As implemented
+
+- Facts: besides parentheses, a text starting with a label ("failed: ssh, ssh_check_fs_usage", the
+  supervision host text) stays one chip, as the list belongs to the label. 10 Node test cases.
+- Cluster list: each other cluster's state shows as a dot and a word on its line; with Connect, the
+  button sits on the right of the entry.
+- Checks (Chromium, and Firefox for the list): cards 16/16 (badge, chips, equal heights, a click on
+  the card's empty corner and Enter open the pack, focus ring, labelled host text kept whole, the
+  list's states and Connect, About before and after, WCAG AA with both palettes in light and dark,
+  Firefox opens no login window); every page text at WCAG AA in light, dark and the four dark
+  styles; cluster list 29/29, state colors 274/274, phone layout, buttons 16/16, display settings
+  32/32, session 15/15, About 15/15, cross-origin writes 3/3; tests 394 (3.13) and 369 + 2
+  skipped (3.9).
+
 ## Risks / Trade-offs
 
 - [Other clusters' states are one click away instead of on the overview] → As asked; the list shows

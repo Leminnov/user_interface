@@ -7,4 +7,4 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Browser check on the two-cluster demo (Chromium, light and dark, the four dark styles, both palettes, 1280 and 390): card layout and chips, host page chip with parentheses, whole card opens the pack, focus ring, cluster list states and Connect, About; every text at WCAG AA; earlier checks still pass. Save screenshots for review. Verify all pass.
+- [x] 2.1 Browser check on the two-cluster demo (Chromium, light and dark, the four dark styles, both palettes, 1280 and 390): card layout and chips, host page chip with parentheses, whole card opens the pack, focus ring, cluster list states and Connect, About; every text at WCAG AA; earlier checks still pass. Save screenshots for review. Verify all pass.
