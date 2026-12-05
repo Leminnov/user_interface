@@ -154,6 +154,15 @@ def cross_origin(response):
 
 # ─── REST API ───────────────────────────────────────────────────────────────────
 
+def fact(value, label, state, total=None):
+    """One fact of the summary (cluster.facts): a number, its label, its state (None: neutral),
+    and for a share its total."""
+    answer = {'value': value, 'label': label, 'state': state}
+    if total is not None:
+        answer['total'] = total
+    return answer
+
+
 @app.route('/api/summary', methods=['GET'])
 def get_summary():
     """Federator contract: one call gives the whole cluster map. as_of is the oldest data of all
@@ -176,6 +185,8 @@ def get_summary():
             texts.append('{} {}'.format(counts[state], state))
     if len(texts) == 0:
         texts.append('no supervised host')
+    # The same numbers as data, zeros included: the pack cards show them as tiles
+    facts = [fact(counts[state], state, state) for state in ['ok', 'error', 'maintenance', 'unknown']]
 
     as_of = int(time.time())
     for hostname in hosts_contract:
@@ -189,7 +200,7 @@ def get_summary():
         'bluebanquise': settings.get('bluebanquise_version'),
         'as_of': as_of,
         'refresh': settings['loop_interval'],
-        'cluster': {'state': cluster_state, 'text': ', '.join(texts)},
+        'cluster': {'state': cluster_state, 'text': ', '.join(texts), 'facts': facts},
         'hosts': hosts_contract,
     })
 

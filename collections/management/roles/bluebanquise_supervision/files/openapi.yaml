@@ -362,6 +362,23 @@ components:
           properties:
             state: {type: string, enum: [ok, error, unknown, maintenance]}
             text: {type: string, examples: [510 ok, 2 error]}
+            facts:
+              type: array
+              description: >-
+                The numbers of the text as data, for the pack cards: the state counts (zeros
+                included), and neutral facts such as CPUs or jobs. Empty when the pack has no data.
+                Absent from packs older than this field.
+              items:
+                type: object
+                required: [value, label, state]
+                properties:
+                  value: {type: integer, examples: [2]}
+                  label: {type: string, examples: [drained]}
+                  state:
+                    type: [string, 'null']
+                    enum: [ok, error, unknown, maintenance, null]
+                    description: The state the number counts, null for a neutral fact.
+                  total: {type: integer, description: 'For a share: value out of total.', examples: [472]}
         hosts:
           type: object
           description: Every host of the pack, by name.

@@ -207,6 +207,15 @@ def cross_origin(response):
 
 # ─── REST API ───────────────────────────────────────────────────────────────────
 
+def fact(value, label, state, total=None):
+    """One fact of the summary (cluster.facts): a number, its label, its state (None: neutral),
+    and for a share its total."""
+    answer = {'value': value, 'label': label, 'state': state}
+    if total is not None:
+        answer['total'] = total
+    return answer
+
+
 @app.route('/api/summary', methods=['GET'])
 def get_summary():
     """Federator contract: one call gives the whole cluster map. as_of is the time the worker
@@ -236,10 +245,18 @@ def get_summary():
     if state['jobs']:
         texts.append('{} running, {} pending jobs'.format(state['jobs']['running'], state['jobs']['pending']))
     cluster_text = ', '.join(texts)
+    # The same numbers as data, zeros included: the pack cards show them as tiles
+    facts = [fact(counts[contract_state], label, contract_state)
+             for contract_state, label in [('ok', 'ok'), ('maintenance', 'drained'), ('error', 'down'), ('unknown', 'unknown')]]
+    if state['cpus']:
+        facts.append(fact(state['cpus']['allocated'], 'CPUs allocated', None, state['cpus']['total']))
+    if state['jobs']:
+        facts.extend([fact(state['jobs']['running'], 'jobs running', None), fact(state['jobs']['pending'], 'jobs pending', None)])
     # The worker could not read Slurm: the data gets old, and says why
     if state['error'] is not None:
         cluster_state = 'error'
         cluster_text = 'Slurm not read: ' + state['error']
+        facts = []
 
     as_of = state['as_of']
     if as_of is None:
@@ -252,7 +269,7 @@ def get_summary():
         'bluebanquise': settings.get('bluebanquise_version'),
         'as_of': as_of,
         'refresh': settings['refresh_interval'],
-        'cluster': {'state': cluster_state, 'text': cluster_text},
+        'cluster': {'state': cluster_state, 'text': cluster_text, 'facts': facts},
         'hosts': hosts_contract,
     })
 

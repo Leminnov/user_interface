@@ -2,7 +2,7 @@
 
 ## 1. Facts
 
-- [ ] 1.1 The three pack daemons add `cluster.facts`; their `openapi.yaml` describe it (identical FederatorSummary); the README contract shows it. Tests: facts of each pack, OpenAPI validation. Verify unit tests, `check_openapi.py` and linters pass.
+- [x] 1.1 The three pack daemons add `cluster.facts`; their `openapi.yaml` describe it (identical FederatorSummary); the README contract shows it. Tests: facts of each pack, OpenAPI validation. Verify unit tests, `check_openapi.py` and linters pass.
 - [ ] 1.2 Federator `index.html` and shared JS/CSS: fact tiles (chips kept for packs without facts). Verify unit tests pass.
 
 ## 2. Order

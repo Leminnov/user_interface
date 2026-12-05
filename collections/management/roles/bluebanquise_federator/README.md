@@ -150,7 +150,9 @@ Every pack answers two routes for the federator (contract version 1), read by th
 
 ```
 {"contract": 1, "pack": "supervision", "version": "1.1.0", "as_of": 1794746670, "refresh": 1800,
- "cluster": {"state": "error", "text": "510 ok, 2 error"},
+ "cluster": {"state": "error", "text": "510 ok, 2 error",
+             "facts": [{"value": 510, "label": "ok", "state": "ok"}, {"value": 2, "label": "error", "state": "error"},
+                       {"value": 0, "label": "maintenance", "state": "maintenance"}, {"value": 0, "label": "unknown", "state": "unknown"}]},
  "hosts": {"c001": {"state": "ok", "text": "ok", "url": "hosts/c001", "as_of": 1794746670}}}
 ```
 
@@ -158,8 +160,10 @@ Every pack answers two routes for the federator (contract version 1), read by th
   `contract` and `refresh`. `404` (as JSON) when the pack has nothing to say about the host.
 
 `as_of` is the time of the data, in seconds since 1970, `refresh` the seconds between two
-refreshes of the data, `url` the page of the host in the pack (relative to the pack). Fields are
-only ever added: an incompatible change would be `"contract": 2`, reported on the packs page.
+refreshes of the data, `facts` the numbers of `text` as data for the pack cards (`value`, `label`,
+`state`, or `null` for a neutral fact, and `total` for a share), `url` the page of the host in the
+pack (relative to the pack). Fields are only ever added: an incompatible change would be
+`"contract": 2`, reported on the packs page.
 
 ## REST API
 

@@ -103,6 +103,9 @@ def test_operation_summary_and_hosts(operation):
     assert summary['hosts']['c002']['state'] == 'error'
     # specs/webui-version-compatibility: versions in the summary, null when the core version is unknown
     assert (summary['collection'], summary['bluebanquise']) == ('0.1.0', None)
+    # specs/webui-pack-facts: on (ok), off (neutral), BMC error, unknown, zeros included
+    assert [(f['label'], f['state']) for f in summary['cluster']['facts']] == [('on', 'ok'), ('off', None), ('BMC error', 'error'), ('unknown', 'unknown')]
+    assert sum(f['value'] for f in summary['cluster']['facts'][2:]) == 2
     hosts = get(client, '/api/hosts').get_json()
     assert hosts['counts'] == {'on': 1, 'off': 0, 'error': 1, 'unknown': 1}
     assert get(client, '/api/hosts/c001').get_json()['power'] == 'on'
@@ -174,6 +177,18 @@ def test_slurm_hosts(slurm):
     assert get(client, '/api/hosts/c009/summary').status_code == 404
 
 
+def test_slurm_summary_facts(slurm):
+    """specs/webui-pack-facts: the state counts (zeros included), the CPU share and the jobs"""
+    module, client = slurm
+    cluster = get(client, '/api/summary', 'view').get_json()['cluster']
+    assert cluster['facts'] == [
+        {'value': 1, 'label': 'ok', 'state': 'ok'}, {'value': 1, 'label': 'drained', 'state': 'maintenance'},
+        {'value': 1, 'label': 'down', 'state': 'error'}, {'value': 0, 'label': 'unknown', 'state': 'unknown'},
+        {'value': 32, 'label': 'CPUs allocated', 'state': None, 'total': 128},
+        {'value': 3, 'label': 'jobs running', 'state': None}, {'value': 1, 'label': 'jobs pending', 'state': None}]
+    assert cluster['text'] == '1 ok, 1 drained, 1 down, 32/128 CPUs allocated, 3 running, 1 pending jobs'
+
+
 def test_slurm_never_read(slurm, tmp_path):
     module, client = slurm
     module.settings['state_file'] = str(tmp_path / 'missing.yml')
@@ -226,6 +241,8 @@ def test_supervision_reads(supervision):
     summary = get(client, '/api/summary', 'view').get_json()
     assert summary['cluster']['state'] == 'error'
     assert (summary['collection'], summary['bluebanquise']) == ('0.1.0', '3.4.1')
+    assert summary['cluster']['facts'] == [{'value': 1, 'label': 'ok', 'state': 'ok'}, {'value': 1, 'label': 'error', 'state': 'error'},
+                                           {'value': 0, 'label': 'maintenance', 'state': 'maintenance'}, {'value': 1, 'label': 'unknown', 'state': 'unknown'}]
     assert summary['hosts']['c003']['text'] == 'never probed'
     assert get(client, '/api/hosts').get_json()['counts'] == {'ok': 1, 'error': 1, 'maintenance': 0, 'unknown': 1}
     host = get(client, '/api/hosts/c001').get_json()
