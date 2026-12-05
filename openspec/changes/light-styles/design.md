@@ -33,6 +33,23 @@ the same mechanism as the dark styles.
   adjusted where it fails (as for the dark styles), recorded below.
 - **Panel:** fieldsets Theme, Light style, Dark style, State colors.
 
+## As implemented
+
+- Computed before measuring: weak text, link background (white text 4.9:1) and link text (4.7:1)
+  lightness per style; Solarized's body text 38% (its base01 tone; base00 is 4.13:1 on base3) and
+  background saturation 60%.
+- Measured, then fixed: Swagger UI's light colors fell to 4.0-4.4:1 on the tinted backgrounds of
+  Latte, Nord and Solarized: the explorer sits on a white sheet in every light style. The
+  wordmark's blue was 2.99:1 on tinted top bars: `#0f85d4` (3.2:1) in every light style.
+  Solarized's menu items and plain tags were brown (Bulma uses the background hue for them): they
+  use the text's blue-grey, tag text at 32%. The first override also recolored the colored tags
+  (more specific than `.tag.is-success`): `:where()` keeps Bulma's specificity.
+- Results: every page and API explorer text (3759) at WCAG AA in the default light and the four
+  styles, each page background checked; behavior 25/25 (each style with Theme Light and with a
+  light system, never in dark mode, live system changes both ways, reload, a dark style taking
+  over in dark mode); the panel (four sections) fits at 390x844; dark styles still at WCAG AA;
+  earlier checks pass; tests 395 (3.13) and 370 + 2 skipped (3.9).
+
 ## Risks / Trade-offs
 
 - [The panel gets taller] → About 500px, inside a 390x844 phone screen.

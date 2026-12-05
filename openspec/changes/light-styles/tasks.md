@@ -10,4 +10,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Browser check (Chromium): each light style applies with Theme Light and with System while the system is light, not in dark mode, survives a reload, follows a live system change; earlier checks still pass; the panel fits at 390px. Save screenshots of each style. Verify all pass.
+- [x] 3.1 Browser check (Chromium): each light style applies with Theme Light and with System while the system is light, not in dark mode, survives a reload, follows a live system change; earlier checks still pass; the panel fits at 390px. Save screenshots of each style. Verify all pass.
