@@ -6,7 +6,7 @@
 
 ## 2. Palette
 
-- [ ] 2.1 `bluebanquise-webui.css`: colour-blind values of the `--webui-state-*` variables, row text variables for both palettes, error hatch. Verify the duplicated files check and the unit tests pass.
+- [x] 2.1 `bluebanquise-webui.css`: colour-blind values of the `--webui-state-*` variables, row text variables for both palettes, error hatch. Verify the duplicated files check and the unit tests pass.
 
 ## 3. Verification
 

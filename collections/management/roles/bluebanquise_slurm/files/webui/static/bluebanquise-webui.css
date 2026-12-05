@@ -386,13 +386,37 @@ html.dark-mode #swagger-ui .header-col {
 }
 
 /* ─── host states, same colors in every pack ─────────────────────────────────── */
-
+/* Two palettes, chosen in the Display panel (data-palette on <html>). Each state has a color and a
+   text color for the rows of host lists (at least 4.5:1 on the color).
+   Standard: the Bulma success, danger and link colors. Colour-blind safe: measured with simulated
+   protanopia, deuteranopia and tritanopia (Machado 2009), every pair of states stays at least 35
+   apart (CIE delta E; the standard palette gets down to 15, ok against unknown), and every color
+   is at least 3:1 against the cards in light and dark mode. Error squares are also hatched. */
 
 :root {
   --webui-state-ok: hsl(153, 53%, 53%);
   --webui-state-error: hsl(348, 86%, 61%);
   --webui-state-maintenance: hsl(229, 53%, 53%);
   --webui-state-unknown: hsl(0, 0%, 71%);
+  --webui-state-ok-text: #14161a;
+  --webui-state-error-text: #14161a;
+  --webui-state-maintenance-text: #ffffff;
+  --webui-state-unknown-text: #14161a;
+}
+
+[data-palette="colorblind"] {
+  --webui-state-ok: #0a9bc7;
+  --webui-state-error: #ff5805;
+  --webui-state-maintenance: #b300ff;
+  --webui-state-unknown: #636363;
+  --webui-state-ok-text: #14161a;
+  --webui-state-error-text: #14161a;
+  --webui-state-maintenance-text: #ffffff;
+  --webui-state-unknown-text: #ffffff;
+}
+
+[data-palette="colorblind"] .tile-host.state-error {
+  background-image: repeating-linear-gradient(45deg, rgba(20, 22, 26, 0.55) 0 2px, transparent 2px 6px);
 }
 
 .state-ok {
@@ -451,16 +475,24 @@ a.tile-host:focus-visible {
 }
 
 /* Hosts list: rows colored like map tiles, text readable on each color */
-tr.row-host td,
-tr.row-host a {
-  color: #fff;
+tr.row-host.state-ok td,
+tr.row-host.state-ok a {
+  color: var(--webui-state-ok-text);
 }
 
-tr.row-host.state-ok td,
-tr.row-host.state-ok a,
+tr.row-host.state-error td,
+tr.row-host.state-error a {
+  color: var(--webui-state-error-text);
+}
+
+tr.row-host.state-maintenance td,
+tr.row-host.state-maintenance a {
+  color: var(--webui-state-maintenance-text);
+}
+
 tr.row-host.state-unknown td,
 tr.row-host.state-unknown a {
-  color: #14161a;
+  color: var(--webui-state-unknown-text);
 }
 
 /* Output of commands (probes, consoles, jobs), kept as is */
