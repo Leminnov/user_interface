@@ -6,4 +6,4 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Browser check on the two-cluster demo (Chromium, light and dark, 1280 and 390): the button next to Display, the list (this cluster current, the peer's link), going to the peer in the same tab, keyboard (Enter, Escape), one top-bar menu open at a time, no page wider than the window, every text at WCAG AA; README variables. Save screenshots. Verify all pass.
+- [x] 2.1 Browser check on the two-cluster demo (Chromium, light and dark, 1280 and 390): the button next to Display, the list (this cluster current, the peer's link), going to the peer in the same tab, keyboard (Enter, Escape), one top-bar menu open at a time, no page wider than the window, every text at WCAG AA; README variables. Save screenshots. Verify all pass.

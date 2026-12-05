@@ -104,6 +104,11 @@ A listed address may only read the summaries (`GET /webui/<pack>/api/summary`) a
 (`GET /webui/cluster/api/packs`), with the user's own login and level on that cluster. Writes are
 never allowed from another address. Nothing is allowed when the list is empty (the default).
 
+**Cluster list.** Every page of every pack then shows a cluster button in the top bar, next to
+Display: this cluster's name (`bluebanquise_webui_cluster_label`) and a list linking to every
+cluster's overview. As every page shows it, set `bluebanquise_webui_clusters` and
+`bluebanquise_webui_cluster_label` for all the packs (in the inventory, like `bluebanquise_webui_packs`).
+
 **Connect.** A card starts "not connected": browsers send a login to another address only when it
 asks for one, and the overview never makes a login window appear unasked. Connect on the card asks
 for it: the browser reuses the login of that cluster's WebUI if it is open in another tab, or shows
@@ -228,7 +233,8 @@ To update Swagger UI (for example after a security release):
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |
-| `bluebanquise_webui_clusters` | `[]` | Other clusters of the overview: `name`, `label`, `url` (WebUI base address). See [Several clusters](#several-clusters) |
+| `bluebanquise_webui_clusters` | `[]` | Other clusters: `name`, `label`, `url` (WebUI base address), for the overview cards and the cluster list of the top bar. Shared by all packs. See [Several clusters](#several-clusters) |
+| `bluebanquise_webui_cluster_label` | `This cluster` | Name of this cluster in the cluster list of the top bar. Shared by all packs |
 | `bluebanquise_webui_allowed_origins` | `[]` | WebUI addresses (`scheme://host[:port]`) of other clusters allowed to read the summaries. Shared by all packs |
 | `bluebanquise_webui_compatible_bluebanquise` | `>=3.0,<4.0` | BlueBanquise core versions this WebUI supports, shown in About. Shared by all packs |
 | `bluebanquise_federator_log_level` | `INFO` | Daemon log level |

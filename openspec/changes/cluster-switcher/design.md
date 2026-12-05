@@ -28,6 +28,18 @@ one page without leaving it.
   in the panel).
 - **Default name:** "This cluster", until the administrator sets `bluebanquise_webui_cluster_label`.
 
+## As implemented
+
+- The base template's list is `webui_clusters` (the overview already uses `clusters` for its
+  cards).
+- On phones (under 480px), every top-bar panel is placed under the top bar at the right edge of
+  the window: the cluster list, right-aligned to its button further left, started 15px outside.
+- Checked in Chromium (29/29: light and dark, 1280 and 390): place before Display and the user
+  menu, name shown or icon only, the list and its current cluster, going to the peer in the same
+  tab (where it is the current cluster), keyboard, one menu at a time, no page wider than the
+  window, every text at WCAG AA with the list open. Phone layout, display settings (32/32) and
+  session (15/15) checks still pass.
+
 ## Risks / Trade-offs
 
 - [Another button in the top bar] → Shown only with other clusters declared; icon-only on phones.

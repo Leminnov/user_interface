@@ -228,6 +228,15 @@
   .webui-cluster-name {
     display: none;
   }
+
+  /* Panels of the top-bar menus: under the top bar, at the right edge of the window, whatever
+     their button's place, so they never leave the window */
+  .webui-popover-panel {
+    position: fixed;
+    top: calc(var(--webui-topbar-height) + 0.25rem);
+    right: 0.5rem;
+    max-width: calc(100vw - 1rem);
+  }
 }
 
 .webui-menu {
