@@ -34,9 +34,12 @@ glance, keyboard-usable maps.
   rel="icon">`, with a `prefers-color-scheme` rule inside so the tab icon also suits dark browser
   chrome. No static file means no new duplicated file without a header, and no request that can
   fail. The template gives the origin in a Jinja comment.
-- **Wordmark:** `<span class="webui-brand-blue">Blue</span><span>Banquise</span>`. The blue is the
-  logo's (`#1a8fe3`, checked for contrast on both theme backgrounds), and "Banquise" uses the
-  theme's text color.
+- **Wordmark:** `<span class="webui-brand-blue">Blue</span><span class="webui-brand-grey">Banquise</span>`,
+  with the official colors: "Blue" `#108bde` in both themes, "Banquise" `#565656` in light mode
+  and `#969696` in dark mode. The icon outlines follow the same rule as the official variants
+  (`#141414` light, `#c8c8c8` dark, through `currentColor`). Contrast is checked in task 3.1. If
+  the blue falls under 4.5:1 on the dark bar, the dark variant's lighter blue `#249ff2` is used
+  there.
 - **Pack cards:** `column is-one-third-desktop is-half-tablet is-full-mobile`, with the box at
   `height: 100%`. The band is a 0.4rem top border on the box (`webui-pack-card` plus `state-*`
   border colors), set by the existing script where it sets the square today. The square is
