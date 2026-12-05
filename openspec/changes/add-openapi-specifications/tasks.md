@@ -2,9 +2,9 @@
 
 ## 1. Contract check tooling
 
-- [ ] 1.1 Add `tests/requirements-openapi.txt` (`openapi-spec-validator>=0.9,<1`, `openapi-core>=0.23,<0.24`, `openapi-python-client>=0.30,<0.31`). Verify it installs in a Python 3.13 venv.
-- [ ] 1.2 Write `resources/workflow/check_openapi.py` as in design.md: ast reading of routes and `ROUTE_LEVELS`, OpenAPI 3.1 validation, no external `$ref`, route, method, level and `operationId` comparison, federator schema identity, and hard errors on unreadable code. Verify `flake8` passes, and running it now fails with "no openapi.yaml" for each pack.
-- [ ] 1.3 Add `tests/test_check_openapi.py`: one small fixture daemon and description per failure kind (missing route, extra route, wrong level, bad operationId, differing federator schema, external `$ref`, unreadable `ROUTE_LEVELS`), plus a passing one. Verify each case gives its own message and exit code.
+- [x] 1.1 Add `tests/requirements-openapi.txt` (`openapi-spec-validator>=0.8,<0.9` (the range `openapi-core` 0.23 accepts), `openapi-core>=0.23,<0.24`, `openapi-python-client>=0.30,<0.31`). Verify it installs in a Python 3.13 venv.
+- [x] 1.2 Write `resources/workflow/check_openapi.py` as in design.md: ast reading of routes and `ROUTE_LEVELS`, OpenAPI 3.1 validation, no external `$ref`, route, method, level and `operationId` comparison, federator schema identity, and hard errors on unreadable code. Verify `flake8` passes, and running it now fails with "no openapi.yaml" for each pack.
+- [x] 1.3 Add `tests/test_check_openapi.py`: one small fixture daemon and description per failure kind (missing route, extra route, wrong level, bad operationId, differing federator schema, external `$ref`, unreadable `ROUTE_LEVELS`), plus a passing one. Verify each case gives its own message and exit code.
 
 ## 2. Pack descriptions
 
