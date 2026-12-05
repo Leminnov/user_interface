@@ -95,6 +95,16 @@
   max-width: calc(100% - 2rem);
 }
 
+/* ─── theme-aware soft notifications ─────────────────────────────────────────── */
+/* Bulma 1.0.4 has is-soft for buttons only. The same rule for notifications: a light background in
+   light mode (the 90% of is-light, so it looks the same), a dark one with light text in dark mode
+   (--bulma-soft-l and --bulma-soft-invert-l follow the theme). Use "notification is-danger is-soft",
+   never is-light, which stays light on a dark page. */
+.notification.is-soft {
+  --bulma-notification-background-l: var(--bulma-soft-l);
+  --bulma-notification-color-l: var(--bulma-soft-invert-l);
+}
+
 /* ─── host states, same colors in every pack ─────────────────────────────────── */
 
 .state-ok {

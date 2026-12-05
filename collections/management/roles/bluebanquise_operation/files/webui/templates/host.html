@@ -74,10 +74,10 @@ async function loadHost() {
   const age = document.getElementById('host-age');
   power.textContent = host.text;
   if (host.as_of === null) {
-    power.className = 'tag is-medium is-light';
+    power.className = 'tag is-medium';
     age.textContent = '';
   } else if (isStale(host.as_of, host.refresh)) {
-    power.className = 'tag is-medium is-light';
+    power.className = 'tag is-medium';
     power.textContent = 'old data (was ' + host.text + ')';
     age.textContent = 'read ' + ageText(host.as_of);
   } else {
@@ -88,7 +88,7 @@ async function loadHost() {
     } else if (host.state === 'error') {
       power.className = 'tag is-medium is-danger';
     } else {
-      power.className = 'tag is-medium is-light';
+      power.className = 'tag is-medium';
     }
     age.textContent = 'read ' + ageText(host.as_of);
   }

@@ -91,9 +91,12 @@ python3 resources/workflow/webui_demo.py
 Then open http://127.0.0.1:8180/ and log in as `admin` / `admin-pw`, `op` / `op-pw` (operator) or
 `view` / `view-pw` (viewer). The demo data covers about ten hosts in various states: a host in
 maintenance, an SSH host key error, a BMC error, drained and down Slurm nodes, events and console
-logs. No worker or probe daemon runs, so jobs asked from the pages stay `running`. Options:
-`--port`, `--bind` (127.0.0.1 by default: the demo passwords are public) and `--data <folder>`
-(kept after the demo; by default a temporary folder, removed at exit). Stop it with Ctrl+C.
+logs. No worker or probe daemon runs, so jobs asked from the pages stay `running`. The demo keeps
+the read times of its data current, as workers do, so pages never show it as old data; states and
+what you do through the pages are left alone. Options: `--port`, `--bind` (127.0.0.1 by default:
+the demo passwords are public), `--data <folder>` (kept after the demo; by default a temporary
+folder, removed at exit) and `--frozen` (data written once, never updated: pages then show old
+data after a few minutes). Stop it with Ctrl+C.
 
 ## Testing a federator without the other packs
 

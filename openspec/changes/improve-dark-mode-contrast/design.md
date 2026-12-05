@@ -22,8 +22,13 @@ colors.
 
 ## Decisions
 
-- **`is-light` becomes `is-soft`** on notifications and colored tags and buttons. It is the Bulma
-  1.x replacement, theme-aware, and needs no custom CSS.
+- **`is-light` becomes `is-soft`** on notifications and buttons. As implemented, Bulma 1.0.4
+  defines `is-soft` for buttons only, so a notification with it fell back to the solid color (in
+  both themes, and light mode changed). One rule in the duplicated `bluebanquise-webui.css` gives
+  notifications the same theme-aware soft variant as buttons: `--bulma-notification-background-l:
+  var(--bulma-soft-l)` (90% light, the same as `is-light`, so light mode is unchanged; 20% dark)
+  and the matching `--bulma-soft-invert-l` text. This was measured: the error banner is
+  `rgb(255, 204, 214)` in light mode, as before, and `rgb(102, 0, 20)` in dark mode.
 - **Neutral "unknown" or "old data" tags lose their modifier** (plain `tag`). Bulma's plain tag
   already follows the theme. The grey meaning is kept by the text ("old data", "unknown").
 - **Contrast is measured, not eyeballed.** A browser script reads the computed `color` and

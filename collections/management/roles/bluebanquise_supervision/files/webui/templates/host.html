@@ -6,8 +6,8 @@
 <h1 class="title">{{ host }} <span class="tag is-medium" id="host-state"></span></h1>
 <p class="subtitle is-6">Group <span id="host-group"></span></p>
 
-<div class="notification is-link is-light is-hidden" id="maintenance-info"></div>
-<div class="notification is-danger is-light is-hidden" id="latched-info">
+<div class="notification is-link is-soft is-hidden" id="maintenance-info"></div>
+<div class="notification is-danger is-soft is-hidden" id="latched-info">
   Error not acknowledged yet: see the events below, then acknowledge it.
 </div>
 
@@ -23,7 +23,7 @@
     <button class="button is-primary" id="button-probe" onclick="probeNow()">Probe now</button>
     <button class="button is-danger" onclick="acknowledge()">Acknowledge error</button>
     <button class="button is-link" onclick="startMaintenance()">Start maintenance</button>
-    <button class="button is-link is-light" onclick="stopMaintenance()">Stop maintenance</button>
+    <button class="button is-link is-soft" onclick="stopMaintenance()">Stop maintenance</button>
     <button class="button" onclick="addNote()">Add note</button>
   </div>
 </div>
@@ -51,7 +51,7 @@ const STATE_TAGS = {
   ok: 'is-success',
   error: 'is-danger',
   maintenance: 'is-link',
-  unknown: 'is-light',
+  unknown: '',
 };
 
 

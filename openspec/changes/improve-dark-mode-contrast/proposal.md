@@ -31,5 +31,5 @@ lightness whatever the theme. Bulma 1.0.4 also has `is-soft`, which follows the 
 
 - Templates: supervision `host.html` (banners, Stop maintenance), slurm `host.html` (unknown
   tags), operation `host.html` (power chip, set by JavaScript in the page).
-- No change to the duplicated files is expected. If a shared rule is needed, it goes in
-  `bluebanquise-webui.css` (all packs).
+- `bluebanquise-webui.css` (duplicated, all packs): one rule giving notifications a theme-aware
+  `is-soft` variant, which Bulma 1.0.4 provides for buttons only.
