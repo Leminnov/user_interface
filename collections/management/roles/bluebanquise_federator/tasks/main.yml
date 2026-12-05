@@ -116,6 +116,21 @@
   loop_control:
     label: "{{ item['name'] | default('?') }}"
 
+# Other clusters of the overview: name, label and WebUI base address. Read by the browser: an HTTP
+# address from an HTTPS-only WebUI would be blocked by the browser (mixed content).
+- name: "assert <|> Check the other clusters of the overview"
+  ansible.builtin.assert:
+    that:
+      - item.name is defined and item.name is match('^[A-Za-z0-9_.-]+$')
+      - item.label is defined and item.label | length > 0
+      - item.url is defined and item.url is match('^https?://[A-Za-z0-9.-]+(:[0-9]+)?/')
+      - not (bluebanquise_webui_https_only | default(false) | bool) or item.url is match('^https://')
+    fail_msg: >-
+      bluebanquise_webui_clusters: {{ item }} needs name, label and url (the WebUI base address of
+      the cluster, for example https://mgmt2.example.com/webui/), HTTPS when this WebUI is HTTPS only
+    quiet: true
+  loop: "{{ bluebanquise_webui_clusters | default([]) }}"
+
 # Other clusters' WebUI addresses allowed to read the summaries: exact origins, no wildcard, no path
 - name: "assert <|> Check the origins allowed to read the summaries"
   ansible.builtin.assert:

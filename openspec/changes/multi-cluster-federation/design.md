@@ -36,6 +36,12 @@ proxy holding credentials.
   (`login=1`), see the spike results. Every other route and origin: no CORS header, unchanged 401. OPTIONS is not answered with
   permissions, so non-simple (write) requests never pass. The login check, levels and throttling
   are unchanged and apply to the remote cluster's own users.
+- **Connect asks on every pack read** (found in task 3.1): a browser sends a login it holds
+  without being asked only for paths below the one where it was asked. A login made in B's own
+  WebUI (`/webui/cluster/`) lets A's silent read of `cluster/api/packs` through, but not
+  `/webui/slurm/api/summary`. So Connect asks the login on the pack list and on every pack
+  summary; only the first can open a window, the others reuse the login the browser then holds
+  for the realm. A pack summary answering 401 shows "not connected" and brings Connect back.
 - **Connect to another cluster** (chosen after the spike): browsers send a remembered login on a
   cross-origin read only after a challenge, and a challenge with no usable login opens a login
   window. So reads are silent (401 without challenge: the card shows Connect), and the card's

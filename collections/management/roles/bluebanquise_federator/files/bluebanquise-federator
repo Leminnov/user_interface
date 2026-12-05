@@ -212,9 +212,19 @@ def other_packs():
     return answer
 
 
+def other_clusters():
+    """Other clusters of the overview (bluebanquise_webui_clusters): {name, label, url}, url the
+    cluster's WebUI base ending with /."""
+    answer = []
+    for entry in settings.get('clusters') or []:
+        url = entry['url'] if entry['url'].endswith('/') else entry['url'] + '/'
+        answer.append({'name': entry['name'], 'label': entry['label'], 'url': url})
+    return answer
+
+
 @app.route('/', methods=['GET'])
 def index_page():
-    return page('index.html', tiles=other_packs())
+    return page('index.html', tiles=other_packs(), clusters=other_clusters())
 
 
 @app.route('/packs', methods=['GET'])

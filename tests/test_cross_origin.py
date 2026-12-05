@@ -121,3 +121,43 @@ def test_federator_packs_shared_with_listed_origin(webui_users):
         assert 'Access-Control-Allow-Origin' not in response.headers
     finally:
         module.webui_auth.allowed_origins = frozenset()
+
+
+@pytest.fixture
+def federator(webui_users):
+    from conftest import role_path
+    module = load_pack('bluebanquise_federator', 'bluebanquise-federator')
+    module.settings = {'version': '1.0.0', 'webui_packs': [{'name': 'cluster', 'label': 'Cluster overview'}],
+                       'webui_path': role_path('bluebanquise_federator', 'files', 'webui')}
+    module.app.template_folder = role_path('bluebanquise_federator', 'files', 'webui', 'templates')
+    module.hosts = {}
+    module.webui_auth.pack = 'federator'
+    webui_users(module.webui_auth, {'view': 'viewer'})
+    return module
+
+
+def test_overview_without_clusters(federator):
+    page = federator.app.test_client().get('/', headers=basic('view')).get_data(as_text=True)
+    assert 'webui-cluster-card' not in page.split('<script>')[0] and 'Other clusters' not in page
+
+
+def test_overview_cluster_cards(federator):
+    federator.settings['clusters'] = [{'name': 'hpc2', 'label': 'HPC 2', 'url': 'https://mgmt2.example.com/webui'},
+                                      {'name': 'lab', 'label': 'Lab', 'url': 'http://10.0.0.9:8180/webui/'}]
+    page = federator.app.test_client().get('/', headers=basic('view')).get_data(as_text=True)
+    assert 'Other clusters' in page
+    assert 'data-cluster="hpc2" data-label="HPC 2" data-url="https://mgmt2.example.com/webui/"' in page
+    assert 'data-cluster="lab" data-label="Lab" data-url="http://10.0.0.9:8180/webui/"' in page
+
+
+def test_demo_peer_settings():
+    import importlib.util
+    import os
+    from conftest import REPOSITORY
+    spec = importlib.util.spec_from_file_location('webui_demo', os.path.join(REPOSITORY, 'resources', 'workflow', 'webui_demo.py'))
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+    federator_extra, every_pack = demo.peer_settings('http://localhost:8181/webui')
+    assert federator_extra == {'clusters': [{'name': 'peer', 'label': 'Peer cluster (localhost:8181)', 'url': 'http://localhost:8181/webui/'}]}
+    assert every_pack == {'allowed_origins': ['http://localhost:8181']}
+    assert demo.peer_settings(None) == ({}, {})
