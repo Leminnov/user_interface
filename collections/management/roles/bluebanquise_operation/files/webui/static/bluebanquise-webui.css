@@ -245,6 +245,138 @@
   color: var(--bulma-info-on-scheme) !important;
 }
 
+/* ─── dark styles ───────────────────────────────────────────────────────────────── */
+/* Chosen in the Display panel. bluebanquise-webui.js sets data-dark-style on <html> only while the
+   page is dark, so each block serves both forced and system dark. A style sets Bulma's dark theme
+   variables: background hue and saturation with the lightness of the palette's base, mantle and
+   surface colors; text hue, saturation and lightnesses; accent hues and saturations (Bulma keeps
+   its accent lightnesses, so the button texts it computed stay readable). Every text of the pages
+   and of the API explorer is measured at WCAG AA in each style. The host state colors do not
+   change. Selectors start with :root so a style's own weak text lightness wins over the common
+   dark rule above. Accent backgrounds carrying white text (links: active menu item, buttons,
+   tags) get a lower lightness where the palette color is too light for white text (measured
+   4.9:1, margin for hover); inline code gets a lighter red where needed. Palettes, MIT licensed, only their color values are used: Catppuccin
+   (github.com/catppuccin/catppuccin), GitHub Primer (github.com/primer/primitives), Nord
+   (github.com/nordtheme/nord), Dracula (github.com/dracula/dracula-theme). */
+
+:root[data-dark-style="catppuccin-mocha"] {
+  --bulma-scheme-h: 240;
+  --bulma-scheme-s: 21%;
+  --bulma-scheme-main-l: 15%;
+  --bulma-scheme-main-bis-l: 12%;
+  --bulma-scheme-main-ter-l: 18%;
+  --bulma-background-l: 23%;
+  --bulma-border-weak-l: 23%;
+  --bulma-border-l: 31%;
+  --bulma-text-h: 226deg;
+  --bulma-text-s: 45%;
+  --bulma-text-l: 85%;
+  --bulma-text-strong-l: 92%;
+  --bulma-text-weak-l: 70%;
+  --bulma-link-h: 217deg;
+  --bulma-link-s: 92%;
+  --bulma-link-l: 49%;
+  --bulma-primary-h: 267deg;
+  --bulma-primary-s: 84%;
+  --bulma-info-h: 189deg;
+  --bulma-info-s: 71%;
+  --bulma-success-h: 115deg;
+  --bulma-success-s: 54%;
+  --bulma-warning-h: 41deg;
+  --bulma-warning-s: 86%;
+  --bulma-danger-h: 343deg;
+  --bulma-danger-s: 81%;
+}
+
+:root[data-dark-style="github-dark"] {
+  --bulma-scheme-h: 215;
+  --bulma-scheme-s: 21%;
+  --bulma-scheme-main-l: 7%;
+  --bulma-scheme-main-bis-l: 11%;
+  --bulma-scheme-main-ter-l: 13%;
+  --bulma-background-l: 15%;
+  --bulma-border-weak-l: 15%;
+  --bulma-border-l: 21%;
+  --bulma-text-h: 208deg;
+  --bulma-text-s: 35%;
+  --bulma-text-l: 85%;
+  --bulma-text-strong-l: 93%;
+  --bulma-text-weak-l: 62%;
+  --bulma-link-h: 214deg;
+  --bulma-link-s: 93%;
+  --bulma-link-l: 46%;
+  --bulma-primary-h: 214deg;
+  --bulma-primary-s: 93%;
+  --bulma-info-h: 214deg;
+  --bulma-info-s: 93%;
+  --bulma-success-h: 128deg;
+  --bulma-success-s: 49%;
+  --bulma-warning-h: 41deg;
+  --bulma-warning-s: 72%;
+  --bulma-danger-h: 3deg;
+  --bulma-danger-s: 93%;
+}
+
+:root[data-dark-style="nord"] {
+  --bulma-scheme-h: 220;
+  --bulma-scheme-s: 16%;
+  --bulma-scheme-main-l: 22%;
+  --bulma-scheme-main-bis-l: 19%;
+  --bulma-scheme-main-ter-l: 25%;
+  --bulma-background-l: 28%;
+  --bulma-border-weak-l: 28%;
+  --bulma-border-l: 36%;
+  --bulma-text-h: 219deg;
+  --bulma-text-s: 28%;
+  --bulma-text-l: 85%;
+  --bulma-text-strong-l: 94%;
+  --bulma-text-weak-l: 70%;
+  --bulma-link-h: 213deg;
+  --bulma-link-s: 32%;
+  --bulma-link-l: 45%;
+  --bulma-primary-h: 213deg;
+  --bulma-primary-s: 32%;
+  --bulma-info-h: 193deg;
+  --bulma-info-s: 43%;
+  --bulma-success-h: 92deg;
+  --bulma-success-s: 28%;
+  --bulma-warning-h: 40deg;
+  --bulma-warning-s: 71%;
+  --bulma-danger-h: 354deg;
+  --bulma-danger-s: 42%;
+  --bulma-danger-on-scheme-l: 77%;
+}
+
+:root[data-dark-style="dracula"] {
+  --bulma-scheme-h: 231;
+  --bulma-scheme-s: 15%;
+  --bulma-scheme-main-l: 18%;
+  --bulma-scheme-main-bis-l: 15%;
+  --bulma-scheme-main-ter-l: 21%;
+  --bulma-background-l: 24%;
+  --bulma-border-weak-l: 24%;
+  --bulma-border-l: 31%;
+  --bulma-text-h: 60deg;
+  --bulma-text-s: 30%;
+  --bulma-text-l: 88%;
+  --bulma-text-strong-l: 96%;
+  --bulma-text-weak-l: 72%;
+  --bulma-link-h: 265deg;
+  --bulma-link-s: 89%;
+  --bulma-link-l: 59%;
+  --bulma-primary-h: 326deg;
+  --bulma-primary-s: 100%;
+  --bulma-info-h: 191deg;
+  --bulma-info-s: 97%;
+  --bulma-success-h: 135deg;
+  --bulma-success-s: 94%;
+  --bulma-warning-h: 65deg;
+  --bulma-warning-s: 92%;
+  --bulma-danger-h: 0deg;
+  --bulma-danger-s: 100%;
+  --bulma-danger-on-scheme-l: 76%;
+}
+
 /* The page column may shrink below the width of its content (a flex item does not by default):
    without this, a wide table or output pushes the whole page past the right edge of the screen. */
 .webui-page {

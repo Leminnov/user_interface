@@ -348,6 +348,7 @@ document.addEventListener('keydown', function (event) {
 });
 
 showDisplaySettings();
+applyDarkStyle();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyDarkStyle);
 
 

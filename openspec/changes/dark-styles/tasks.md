@@ -7,7 +7,7 @@
 ## 2. Dark styles
 
 - [x] 2.1 `webui_base.html`: the "Dark style" fieldset (Default, Catppuccin Mocha, GitHub Dark, Nord, Dracula) and the early script setting `data-dark-style` while dark. `bluebanquise-webui.js`: apply on style, theme and system changes, save, show the saved choice. Update `tests/test_webui_layout.py`. Verify the duplicated files check and unit tests pass.
-- [ ] 2.2 `bluebanquise-webui.css`: one block of variables per style, with palette credits. Verify with the measurement script: zero texts under WCAG AA in each style.
+- [x] 2.2 `bluebanquise-webui.css`: one block of variables per style, with palette credits. Verify with the measurement script: zero texts under WCAG AA in each style.
 
 ## 3. Verification
 
