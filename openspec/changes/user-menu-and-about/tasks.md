@@ -8,7 +8,7 @@
 ## 2. Versions and compatibility
 
 - [x] 2.1 Shared variable file for the collection version, a unit test keeping it equal to `galaxy.yml`; a run-once controller task reading the `bluebanquise.infrastructure` version (`null` on failure); each pack's settings template and daemon add `collection` and `bluebanquise` to `GET api/summary`; each `openapi.yaml` describes them. Verify the unit tests pass, including OpenAPI answer validation and coverage.
-- [ ] 2.2 `bluebanquise_webui_compatible_bluebanquise` (default `>=3.0,<4.0`), given to every page; the range check in the shared JS. Verify with unit tests of the range check (inside, outside, unknown, malformed).
+- [x] 2.2 `bluebanquise_webui_compatible_bluebanquise` (default `>=3.0,<4.0`), given to every page; the range check in the shared JS. Verify with unit tests of the range check (inside, outside, unknown, malformed).
 
 ## 3. About
 

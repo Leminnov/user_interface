@@ -411,6 +411,73 @@ document.getElementById('switch-user').addEventListener('click', switchUser);
 document.getElementById('logout').addEventListener('click', logOut);
 
 
+// ─── versions and compatibility ─────────────────────────────────────────────────
+// Pure functions (no page access), tested by tests/test_version_compatibility.py in Node.
+// A version is dotted numbers ("3.4.1"; a suffix such as "-rc1" is ignored). A range is clauses
+// joined by commas, each an operator (>=, >, <=, <, ==) and a version: ">=3.0,<4.0". Missing parts
+// count as 0 (3.0 == 3.0.0).
+
+const WEBUI_CONTRACT = 1;
+
+function parseVersion(text) {
+  const match = typeof text === 'string' ? text.trim().match(/^\d+(\.\d+)*/) : null;
+  return match ? match[0].split('.').map(Number) : null;
+}
+
+function compareVersions(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const difference = (a[i] || 0) - (b[i] || 0);
+    if (difference !== 0) {
+      return difference < 0 ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+// true or false, or null when the version or the range cannot be read
+function versionInRange(version, range) {
+  const parsed = parseVersion(version);
+  if (parsed === null || typeof range !== 'string' || range.trim() === '') {
+    return null;
+  }
+  for (const clause of range.split(',')) {
+    const match = clause.trim().match(/^(>=|<=|==|>|<)\s*(\d+(?:\.\d+)*)$/);
+    if (!match) {
+      return null;
+    }
+    const order = compareVersions(parsed, parseVersion(match[2]));
+    const ok = {'>=': order >= 0, '<=': order <= 0, '==': order === 0, '>': order > 0, '<': order < 0}[match[1]];
+    if (!ok) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Compatibility of a pack with this WebUI, from its summary (null: it does not answer) and the
+// declared range: {level: compatible, warning or incompatible, text: the reason in words}. A
+// warning does not stop the pack from being used; incompatible does.
+function packCompatibility(summary, range) {
+  if (summary === null || typeof summary !== 'object') {
+    return {level: 'incompatible', text: 'does not answer'};
+  }
+  if (summary.contract !== WEBUI_CONTRACT) {
+    return {level: 'incompatible', text: 'contract ' + summary.contract + ', this WebUI reads contract ' + WEBUI_CONTRACT};
+  }
+  if (summary.bluebanquise === undefined || summary.bluebanquise === null) {
+    return {level: 'warning', text: 'BlueBanquise version unknown (redeploy the pack to record it)'};
+  }
+  const inRange = versionInRange(summary.bluebanquise, range);
+  if (inRange === null) {
+    return {level: 'warning', text: 'cannot compare BlueBanquise ' + summary.bluebanquise + ' with the range "' + range + '"'};
+  }
+  if (!inRange) {
+    return {level: 'warning', text: 'BlueBanquise ' + summary.bluebanquise + ' is outside ' + range};
+  }
+  return {level: 'compatible', text: 'compatible'};
+}
+
+
 // ─── map squares ────────────────────────────────────────────────────────────────
 // The text of a host square (host name and states) as its tooltip and as its name for screen
 // readers. A square without a link (viewers) is announced as an image with that name.
