@@ -774,11 +774,122 @@ a.tile-host:focus-visible {
   outline-offset: 2px;
 }
 
-/* Overview: one card per pack, all of the same height in a row, with the pack state as a colored
-   band on top (data-state, set by the page script) */
+/* Overview and host page: one card per pack, all of the same height in a row, with the pack state
+   as a colored band on top and a badge (data-state, set by the page script), the facts as chips,
+   and the age of the data at the bottom. The whole card is the link (its title link covers it):
+   it lifts on hover, and shows a ring when the link has the keyboard focus. */
 .webui-pack-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
   height: 100%;
   border-top: 0.4rem solid var(--webui-state-unknown);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.webui-pack-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--bulma-shadow), 0 0 0 1px var(--bulma-border);
+}
+
+.webui-pack-card:focus-within {
+  outline: 2px solid var(--bulma-link);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .webui-pack-card,
+  .webui-pack-card:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+.webui-pack-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.webui-pack-card-link {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--bulma-text-strong);
+}
+
+.webui-pack-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.webui-pack-card-link:hover {
+  color: var(--bulma-text-strong);
+}
+
+.webui-pack-card-link:focus-visible {
+  outline: none;
+}
+
+/* State badge: the state color of the chosen palette, its readable text color, a dot first */
+.webui-state-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 60%;
+  padding: 0.2rem 0.7rem;
+  border-radius: 9999px;
+  background-color: var(--webui-state-unknown);
+  color: var(--webui-state-unknown-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.webui-state-badge::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.webui-pack-card[data-state="ok"] .webui-state-badge {
+  background-color: var(--webui-state-ok);
+  color: var(--webui-state-ok-text);
+}
+
+.webui-pack-card[data-state="error"] .webui-state-badge {
+  background-color: var(--webui-state-error);
+  color: var(--webui-state-error-text);
+}
+
+.webui-pack-card[data-state="maintenance"] .webui-state-badge {
+  background-color: var(--webui-state-maintenance);
+  color: var(--webui-state-maintenance-text);
+}
+
+.webui-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.webui-facts .tag {
+  height: auto;
+  min-height: 1.75em;
+  white-space: normal;
+}
+
+.webui-pack-card-age {
+  margin-top: auto;
+  font-size: 0.75rem;
+  color: var(--bulma-text-weak);
 }
 
 .webui-pack-card[data-state="ok"] {

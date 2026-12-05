@@ -9,7 +9,8 @@ Makes a pack card readable at a glance: its state first, then its facts, then th
 ### Requirement: Pack card layout
 Each pack card of the overview and of the host page SHALL show, in this order: the pack name and
 its state as a badge colored with the state color of the chosen palette (text at least 4.5:1); the
-facts of the summary as separate chips (a fact split at its commas, never inside parentheses); the
+facts of the summary as separate chips (split at its commas, never inside parentheses, and not when
+the text starts with a label such as "failed: ssh, ..."); the
 age of the data. Old data and an unavailable pack SHALL say so in the badge.
 
 #### Scenario: Slurm in error

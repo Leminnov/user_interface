@@ -676,6 +676,53 @@ function packCompatibility(summary, range) {
 }
 
 
+// ─── facts of a pack card ───────────────────────────────────────────────────────
+// A summary text ("8 ok, 2 error, 1 maintenance") as chips, one per fact: split at ", " outside
+// parentheses, so "error (ssh, ssh_check_fs_usage)" stays one fact. A text starting with a label
+// ("failed: ssh, ssh_check_fs_usage") is one list under that label: one fact. plain: one line of
+// text instead (an error message).
+
+function splitFacts(text) {
+  const colon = text.indexOf(': ');
+  const comma = text.indexOf(', ');
+  if (colon !== -1 && (comma === -1 || colon < comma)) {
+    return text.trim() === '' ? [] : [text.trim()];
+  }
+  const facts = [];
+  let depth = 0;
+  let current = '';
+  for (let i = 0; i < text.length; i++) {
+    const character = text[i];
+    depth += character === '(' ? 1 : (character === ')' && depth > 0 ? -1 : 0);
+    if (depth === 0 && character === ',' && text[i + 1] === ' ') {
+      facts.push(current.trim());
+      current = '';
+      i++;
+    } else {
+      current += character;
+    }
+  }
+  if (current.trim() !== '') {
+    facts.push(current.trim());
+  }
+  return facts.filter(function (fact) {
+    return fact !== '';
+  });
+}
+
+function showFacts(container, text, plain) {
+  if (!text) {
+    container.replaceChildren();
+  } else if (plain) {
+    container.replaceChildren(element('p', 'webui-facts-plain', text));
+  } else {
+    container.replaceChildren(...splitFacts(text).map(function (fact) {
+      return element('span', 'tag', fact);
+    }));
+  }
+}
+
+
 // ─── map squares ────────────────────────────────────────────────────────────────
 // The text of a host square (host name and states) as its tooltip and as its name for screen
 // readers. A square without a link (viewers) is announced as an image with that name.
