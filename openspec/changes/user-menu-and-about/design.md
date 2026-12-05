@@ -61,6 +61,38 @@ Basic login stays); refusing to work with packs outside the range.
   alone). The WebUI collection version comes from the page (`data-collection-version`). A section
   "Clusters" appears only when `multi-cluster-federation` provides other clusters.
 
+## As implemented
+
+- **Variable names:** ansible-lint (`var-naming[no-role-prefix]`) wants role prefixes. The
+  collection version is `bluebanquise_<role>_collection_version` (role vars) and the range default
+  `bluebanquise_<role>_compatible_bluebanquise` (role defaults); administrators still set one
+  shared inventory variable, `bluebanquise_webui_compatible_bluebanquise`, read with
+  `| default(...)` like `bluebanquise_webui_packs`. The core version fact,
+  `bluebanquise_webui_bluebanquise_version`, is shared on purpose (read once, reused by every role,
+  settable in the inventory): its two tasks in the duplicated `tasks/versions.yml` carry a `noqa`
+  with that reason.
+- **Core version reading**, run on the controller in three cases: one collection path (3.4.1),
+  two paths (3.4.1 and 3.10.2: 3.10.2 wins, compared as versions), none (`null`). A broken Python
+  interpreter on the controller also gave `null` without failing the play.
+- **Federator versions:** the federator has no summary, so it answers `GET /api/about` (viewer
+  level, described in its OpenAPI file, validated by the tests), with a `CONTRACT` constant.
+- **Overview and other contracts:** the proposal assumed the overview already ignored a pack of
+  another contract; it did not (only the Packs page checked it). `understoodSummary()` (shared JS)
+  now turns such a summary into an error naming the contract, on the overview, the map and the
+  host page, as About says.
+- **Range check:** `versionInRange()` and `packCompatibility()` are pure functions in the shared
+  JS, tested in Node by `tests/test_version_compatibility.py` (19 cases), skipped without Node
+  (GitHub runners have it).
+- **Menus:** the Display panel and the user menu share one popover behavior (one open at a time,
+  outside click and Escape close, focus back on the button).
+- **Checks in Chromium:** About 15/15 (all packs up in light and dark, a pack not answering,
+  BlueBanquise 2.9.0, contract 2 on the overview, map, host page and About); session 15/15 (logo
+  link from every pack, keyboard, Switch user sends the reserved user and gets the 401 that opens
+  the login window, Log out shows the logged-out page without login and Log in asks for one, user
+  menu, About and logged-out page at WCAG AA in light, dark and the four dark styles). Playwright
+  cannot type in the browser's login window: that the new login's level applies is covered by the
+  server tests.
+
 ## Risks / Trade-offs
 
 - [`ansible-galaxy` reads the controller, not the management host] → The core collection runs on

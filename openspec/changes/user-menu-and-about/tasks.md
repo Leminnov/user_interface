@@ -16,4 +16,4 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Browser check with the demo (Chromium, light and dark, 1280 and 390): logo link from every pack; menu with mouse and keyboard; Switch user to a viewer; Log out shows the logged-out page without a login window, and Log in asks for credentials; About as above; every text at WCAG AA (measurement script). Save screenshots for review. Verify all pass.
+- [x] 4.1 Browser check with the demo (Chromium, light and dark, 1280 and 390): logo link from every pack; menu with mouse and keyboard; Switch user to a viewer; Log out shows the logged-out page without a login window, and Log in asks for credentials; About as above; every text at WCAG AA (measurement script). Save screenshots for review. Verify all pass.
