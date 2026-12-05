@@ -1,0 +1,5 @@
+# OpenAPI tools, CI and Python 3.10 or later only (resources/workflow/check_openapi.py, response
+# validation in tests/, client generation smoke test). Never installed on a cluster.
+openapi-spec-validator>=0.8,<0.9
+openapi-core>=0.23,<0.24
+openapi-python-client>=0.30,<0.31; python_version >= "3.11"

@@ -9,6 +9,8 @@ requests_path: {{ bluebanquise_supervision_requests_path }}
 jobs_path: {{ bluebanquise_supervision_jobs_path }}
 probes_path: {{ bluebanquise_supervision_lib_path }}/probes
 webui_path: {{ bluebanquise_supervision_lib_path }}/webui
+# OpenAPI description of the REST API, served at GET /api/openapi.yaml
+openapi_file: {{ bluebanquise_supervision_lib_path }}/openapi.yaml
 ssh_key_path: {{ bluebanquise_supervision_ssh_key_path }}
 # SSH host keys: off, accept-new or strict, and the known_hosts file of the mode (empty when off)
 ssh_host_key_checking: {{ bluebanquise_supervision_ssh_host_key_mode | to_json }}

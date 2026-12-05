@@ -8,6 +8,11 @@ load_pack() puts the lib folder of its role first on sys.path, and forgets the s
 names before and after loading it. Each loaded daemon keeps references to its own common and
 webui_auth modules.
 
+Every pack daemon loaded by load_pack() gets a test client that validates each answer of its
+REST API (/api/) against the pack's OpenAPI description (roles/<pack>/files/openapi.yaml), with
+openapi-core (Python 3.10 or later, tests/requirements-openapi.txt; plain client otherwise). A run
+of the whole suite then fails if a described operation never got a validated answer.
+
 Nothing here needs root, network, Slurm or a BMC.
 """
 
@@ -19,7 +24,15 @@ import sys
 
 import pytest
 import yaml
+from flask.testing import FlaskClient
+from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.security import generate_password_hash
+
+try:
+    from openapi_core import Config, OpenAPI
+    from openapi_core.contrib.werkzeug import WerkzeugOpenAPIRequest, WerkzeugOpenAPIResponse
+except ImportError:
+    OpenAPI = None
 
 # Never leave a __pycache__ folder in the roles
 sys.dont_write_bytecode = True
@@ -63,8 +76,121 @@ def load_module(role, relative_path, module_name):
 
 def load_pack(role, script):
     """A pack daemon (files/<script>), freshly loaded: module state is never shared between
-    tests."""
-    return load_module(role, os.path.join('files', script), 'pack_' + script.replace('-', '_'))
+    tests. Its test clients validate the answers of its REST API against its description."""
+    module = load_module(role, os.path.join('files', script), 'pack_' + script.replace('-', '_'))
+    if OpenAPI is not None and hasattr(module, 'app') and os.path.exists(role_path(role, 'files', 'openapi.yaml')):
+        module.app.test_client_class = validating_client(role)
+    return module
+
+
+# ─── OpenAPI response validation ────────────────────────────────────────────────
+
+# {role: OpenAPI}, loaded once
+openapi_cache = {}
+
+# (role, operationId) of every operation that got a validated answer during the run
+validated_operations = set()
+
+
+def openapi_description(role):
+    """The description of a pack, with its relative server URL replaced by the address of the
+    Flask test client (the paths of the description are the paths the daemon sees)."""
+    if role not in openapi_cache:
+        with open(role_path(role, 'files', 'openapi.yaml'), 'r') as f:
+            description = yaml.safe_load(f)
+        description['servers'] = [{'url': 'http://localhost/'}]
+        # openapi-core gives non-JSON bodies as bytes: decoded, they validate against
+        # {type: string} as any client sees them (the YAML description, the 401 page)
+        text = {'application/yaml': decode_text, 'text/html': decode_text}
+        openapi_cache[role] = OpenAPI.from_dict(description, config=Config(extra_media_type_deserializers=text))
+    return openapi_cache[role]
+
+
+described_cache = {}
+
+
+def decode_text(value):
+    return value.decode('utf-8') if isinstance(value, bytes) else value
+
+
+def described_operations(role):
+    """{operationId} of a pack description."""
+    if role in described_cache:
+        return described_cache[role]
+    with open(role_path(role, 'files', 'openapi.yaml'), 'r') as f:
+        description = yaml.safe_load(f)
+    found = set()
+    for item in description['paths'].values():
+        for method, operation in item.items():
+            if isinstance(operation, dict) and 'operationId' in operation:
+                found.add(operation['operationId'])
+    described_cache[role] = found
+    return found
+
+
+def operation_id(app, path, method):
+    """operationId of a request, as resources/workflow/check_openapi.py gives it, or None when no
+    route of the daemon matches (Flask answers 404 or 405 itself: not an operation)."""
+    adapter = app.url_map.bind('localhost')
+    try:
+        endpoint, _ = adapter.match(path, method=method)
+    except (NotFound, MethodNotAllowed):
+        return None
+    methods = [m for rule in app.url_map.iter_rules(endpoint) for m in rule.methods if m not in ('HEAD', 'OPTIONS')]
+    if len(methods) > 1:
+        return endpoint + '_' + method.lower()
+    return endpoint
+
+
+def validating_client(role):
+    class ValidatingClient(FlaskClient):
+        """Flask test client checking every /api/ answer against the pack description."""
+
+        def open(self, *args, **kwargs):
+            response = super().open(*args, **kwargs)
+            request = response.request
+            if not request.path.startswith('/api/'):
+                return response
+            # Dot segments (/api/jobs/..) are resolved by Apache before reaching a daemon
+            if any(segment in ('.', '..') for segment in request.path.split('/')):
+                return response
+            # The Log out button request is answered the same by every route: not an operation
+            authorization = request.authorization
+            if authorization is not None and authorization.username == 'logout':
+                return response
+            operation = operation_id(self.application, request.path, request.method)
+            # No route matched, or a route the description does not have (a test may add one):
+            # resources/workflow/check_openapi.py checks that every real route is described
+            if operation is None or operation not in described_operations(role):
+                return response
+            openapi_description(role).validate_response(
+                WerkzeugOpenAPIRequest(request), WerkzeugOpenAPIResponse(response))
+            validated_operations.add((role, operation))
+            return response
+
+    return ValidatingClient
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """A run of the whole suite fails when a described operation never got a validated answer:
+    a description must not describe more than the tests check."""
+    if OpenAPI is None or exitstatus != 0:
+        return
+    config = session.config
+    if config.args_source != config.ArgsSource.TESTPATHS or config.getoption('keyword') or config.getoption('markexpr'):
+        return
+    missing = []
+    for role in sorted(name for name in os.listdir(ROLES) if os.path.exists(role_path(name, 'files', 'openapi.yaml'))):
+        for operation in sorted(described_operations(role)):
+            if (role, operation) not in validated_operations:
+                missing.append('{} {}'.format(role, operation))
+    if missing:
+        reporter = config.pluginmanager.get_plugin('terminalreporter')
+        reporter.write_line('')
+        reporter.write_line('OpenAPI: described operations without any validated answer in the tests:', red=True)
+        for line in missing:
+            reporter.write_line('  ' + line, red=True)
+        session.exitstatus = 1
 
 
 def basic(user, password=None):

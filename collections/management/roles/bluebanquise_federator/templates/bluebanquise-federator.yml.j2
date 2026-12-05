@@ -4,6 +4,8 @@
 
 hosts_file: {{ bluebanquise_federator_conf_path }}/hosts.yml
 webui_path: {{ bluebanquise_federator_lib_path }}/webui
+# OpenAPI description of the REST API, served at GET /api/openapi.yaml
+openapi_file: {{ bluebanquise_federator_lib_path }}/openapi.yaml
 
 api_bind: {{ bluebanquise_federator_api_bind }}
 api_port: {{ bluebanquise_federator_api_port }}

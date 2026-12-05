@@ -113,6 +113,14 @@ only ever added: an incompatible change would be `"contract": 2`, reported on th
 
 ## REST API
 
+The API is described in OpenAPI 3.1 by [files/openapi.yaml](files/openapi.yaml), installed with the
+pack and served at `GET /webui/cluster/api/openapi.yaml` (viewer level). Browse and try it in the
+API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its level in
+`x-bluebanquise-level`. A client can be generated from it, for example with
+`openapi-python-client generate --path openapi.yaml --config config.yaml`, where `config.yaml`
+holds `content_type_overrides: {application/yaml: text/plain}` (the generator does not know YAML
+answers).
+
 Routes below are relative to `http://<management host>/webui/cluster/`. All of them need HTTP
 basic authentication.
 
@@ -120,6 +128,40 @@ basic authentication.
 |--------|-------|-------|-------------|
 | GET | `/api/hosts` | viewer | Hosts of the inventory, with their function group |
 | GET | `/api/hosts/<host>` | operator | Groups and network interfaces of a host |
+
+## API explorer
+
+`/webui/cluster/api-docs` (viewer level, **API explorer** in the menu) shows the REST API of every
+pack of `bluebanquise_webui_packs`, from the OpenAPI description each pack serves
+(`GET /webui/<pack>/api/openapi.yaml`). Choose the pack in the list (`?pack=<name>` in the address
+selects one). **Try it out** sends real requests to the pack, with the login of the browser: the
+level of the user, JSON-only writes and the failed logins throttling apply, and write operations
+really act on the cluster (with their AUDIT line). A stopped pack only shows its own load error.
+
+The page uses Swagger UI, vendored in `files/webui/static/swagger-ui/` so that it works without
+Internet access. It never contacts another address (`validatorUrl` is off).
+
+Checked with Chromium 158 and Firefox 161 against the four real pack daemons on one address:
+- every pack renders its operations;
+- as operator, Try it out of `GET /api/hosts` gives 200, and of `POST /api/drain` gives 202 with
+  an AUDIT `ok` line;
+- as viewer, `POST /api/drain` gives 403 with an AUDIT `refused` line;
+- a stopped pack shows "Fetch error" for itself only;
+- no request leaves the WebUI address (Chromium network log).
+
+Not checked with Safari.
+
+To update Swagger UI (for example after a security release):
+
+1. Download `swagger-ui-dist` from the npm registry:
+   `curl -O https://registry.npmjs.org/swagger-ui-dist/-/swagger-ui-dist-<version>.tgz`. Check
+   that `openssl dgst -sha512 -binary <tgz> | base64` matches the `integrity` value given by
+   `https://registry.npmjs.org/swagger-ui-dist/<version>` (`dist.integrity`).
+2. From `package/` of the tarball, copy `swagger-ui-bundle.js`, `swagger-ui-bundle.js.LICENSE.txt`,
+   `swagger-ui.css`, `LICENSE` and `NOTICE` into `files/webui/static/swagger-ui/`, unchanged.
+3. Update `VERSION`: version, tarball URL, integrity, and the `sha256sum` lines of the five files
+   (the unit tests check them).
+4. Check the explorer in a browser: every pack renders, Try it out works.
 
 ## Files
 

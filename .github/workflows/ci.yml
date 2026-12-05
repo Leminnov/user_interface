@@ -28,7 +28,7 @@ jobs:
           python-version: '3.13'
 
       - name: Install tools
-        run: pip install -r tests/requirements-lint.txt
+        run: pip install -r tests/requirements-lint.txt -r tests/requirements-openapi.txt
 
       - name: Install collection dependencies
         run: ansible-galaxy collection install community.general
@@ -41,6 +41,21 @@ jobs:
 
       - name: Run ansible linter
         run: ansible-lint collections/
+
+      - name: Check OpenAPI descriptions against the daemons
+        run: python3 resources/workflow/check_openapi.py
+
+      - name: Generate a client from each OpenAPI description (smoke test)
+        run: |
+          out="$(mktemp -d)"
+          # application/yaml (GET /api/openapi.yaml) is text for the generator
+          printf 'post_hooks: []\ncontent_type_overrides:\n  application/yaml: text/plain\n' > "$out/config.yaml"
+          for description in collections/management/roles/*/files/openapi.yaml; do
+            pack="$(basename "$(dirname "$(dirname "$description")")")"
+            echo "== $pack"
+            openapi-python-client generate --path "$description" --output-path "$out/$pack" \
+              --config "$out/config.yaml" --fail-on-warning
+          done
 
   duplicated-files:
     name: Duplicated WebUI files
@@ -76,6 +91,11 @@ jobs:
 
       - name: Install packages
         run: pip install -r tests/requirements.txt
+
+      # Response validation against the OpenAPI descriptions needs Python 3.10 or later
+      - name: Install OpenAPI tools
+        if: matrix.python-version != '3.9'
+        run: pip install -r tests/requirements-openapi.txt
 
       - name: Run unit tests
         run: python -m pytest -v

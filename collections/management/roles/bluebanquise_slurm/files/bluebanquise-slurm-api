@@ -11,7 +11,7 @@ Served by waitress (production WSGI server). Every request needs HTTP basic auth
 the level given to each route in ROUTE_LEVELS (webui_auth.py, users of bluebanquise_webui_users).
 Every write action writes an AUDIT line in the journal.
 
-REST API (JSON):
+REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml):
   GET  /api/summary                state of the cluster and of every node (federator contract)
   GET  /api/hosts                  state of every node, counts, CPUs and jobs
   GET  /api/hosts/<host>           state of a node
@@ -42,7 +42,7 @@ import threading
 import time
 
 from ClusterShell.NodeSet import NodeSet
-from flask import Flask, g, jsonify, render_template, request, send_from_directory
+from flask import Flask, Response, g, jsonify, render_template, request, send_from_directory
 from waitress import serve
 
 sys.path.insert(0, '/usr/lib/bluebanquise/bluebanquise-slurm/lib')
@@ -75,6 +75,7 @@ jobs_lock = threading.Lock()
 # its function. A route missing here is refused to everyone.
 ROUTE_LEVELS = {
     # REST API
+    'get_openapi': 'viewer',
     'get_summary': 'viewer',
     'get_hosts': 'operator',
     'get_host': 'operator',
@@ -350,6 +351,19 @@ def get_job(job_id):
     if job is None:
         return error('No job {}'.format(job_id), 404)
     return jsonify(job)
+
+
+@app.route('/api/openapi.yaml', methods=['GET'])
+def get_openapi():
+    """OpenAPI description of this REST API (files/openapi.yaml of the role), read at each request
+    so that an upgrade needs no restart."""
+    path = settings.get('openapi_file', '/usr/lib/bluebanquise/bluebanquise-slurm/openapi.yaml')
+    try:
+        with open(path, 'r') as f:
+            text = f.read()
+    except OSError as e:
+        return error('No OpenAPI description: {}'.format(e), 404)
+    return Response(text, mimetype='application/yaml')
 
 
 # ─── WebUI ──────────────────────────────────────────────────────────────────────

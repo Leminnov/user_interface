@@ -1,0 +1,443 @@
+# OpenAPI description of the REST API of the slurm WebUI pack (bluebanquise-slurm-api).
+# Checked against the daemon by resources/workflow/check_openapi.py, and against its real answers
+# by the unit tests (tests/). Served by the daemon at GET /api/openapi.yaml.
+# The schemas FederatorSummary, FederatorHost and FederatorHostSummary must stay identical in every
+# pack serving the federator contract (checked).
+openapi: 3.1.0
+info:
+  title: BlueBanquise WebUI - slurm pack
+  version: 1.0.0
+  x-bluebanquise-contract: 1
+  description: |
+    State of the Slurm nodes, drain and resume. The daemon never runs a Slurm command: drain and
+    resume write a request, run by the worker through the root-owned node wrapper, and answer
+    `202` with a job to follow.
+
+    **Login**: HTTP Basic, with a user of `bluebanquise_webui_users`, shared by every pack. Each
+    operation needs at least the level given by `x-bluebanquise-level` (`viewer`, `operator`,
+    `admin`). Write operations must be sent as JSON (`415` otherwise) and write an AUDIT line in
+    the journal. Too many failed logins from one address give `429` for a while. The Log out
+    button of the pages sends the reserved user `logout` with the `X-BlueBanquise-Logout: 1`
+    header, and gets `200 {"message": "Logged out"}` from any route: it is not an operation of
+    this API.
+  license:
+    name: MIT
+servers:
+  # Relative to this document (<prefix>/api/openapi.yaml): the pack prefix, /webui/slurm/
+  - url: ..
+security:
+  - basicAuth: []
+paths:
+  /api/openapi.yaml:
+    get:
+      operationId: get_openapi
+      x-bluebanquise-level: viewer
+      summary: This OpenAPI description
+      responses:
+        '200':
+          description: This document, as installed with the pack.
+          content:
+            application/yaml:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: The description is not installed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/summary:
+    get:
+      operationId: get_summary
+      x-bluebanquise-level: viewer
+      summary: Federator contract, the whole cluster
+      description: >-
+        State of the cluster and of every Slurm node. The cluster state is the worst node state,
+        or error when the worker could not read Slurm (the text then says why).
+      responses:
+        '200':
+          description: Cluster and nodes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FederatorSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts:
+    get:
+      operationId: get_hosts
+      x-bluebanquise-level: operator
+      summary: State of every node
+      responses:
+        '200':
+          description: Nodes sorted by name, counts per state, CPUs and jobs of the cluster.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hosts, counts, cpus, jobs, as_of, error, refresh]
+                properties:
+                  hosts:
+                    type: array
+                    items: {$ref: '#/components/schemas/SlurmNode'}
+                  counts: {$ref: '#/components/schemas/StateCounts'}
+                  cpus: {$ref: '#/components/schemas/SlurmCpus'}
+                  jobs: {$ref: '#/components/schemas/SlurmJobCounts'}
+                  as_of: {$ref: '#/components/schemas/SlurmAsOf'}
+                  error: {$ref: '#/components/schemas/SlurmReadError'}
+                  refresh: {type: integer, description: Seconds between two reads of Slurm.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host
+      x-bluebanquise-level: operator
+      summary: State of a node
+      responses:
+        '200':
+          description: The node.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SlurmNode'
+                  - type: object
+                    required: [refresh, error]
+                    properties:
+                      refresh: {type: integer, description: Seconds between two reads of Slurm.}
+                      error: {$ref: '#/components/schemas/SlurmReadError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/summary:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host_summary
+      x-bluebanquise-level: operator
+      summary: Federator contract, one node
+      description: >-
+        The federator contract for one node, plus its Slurm state and reason, and drained: true
+        once a drained node has no job left (Automation waits for it).
+      responses:
+        '200':
+          description: The node.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/FederatorHostSummary'
+                  - type: object
+                    required: [slurm_state, reason, drained]
+                    properties:
+                      slurm_state: {type: string, examples: [drained]}
+                      reason: {type: string}
+                      drained: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/drain:
+    post:
+      operationId: post_drain
+      x-bluebanquise-level: operator
+      summary: Drain nodes
+      description: >-
+        Drain a node or a nodeset, with a reason. Slurm gets "[<user>] <reason>": the reason and
+        this prefix together are at most 200 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hosts, reason]
+              properties:
+                hosts: {$ref: '#/components/schemas/Nodeset'}
+                reason:
+                  type: string
+                  description: One line of text, not starting with "-".
+                  examples: [disk replacement]
+      responses:
+        '202': {$ref: '#/components/responses/JobStarted'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/resume:
+    post:
+      operationId: post_resume
+      x-bluebanquise-level: operator
+      summary: Resume nodes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hosts]
+              properties:
+                hosts: {$ref: '#/components/schemas/Nodeset'}
+      responses:
+        '202': {$ref: '#/components/responses/JobStarted'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/jobs:
+    get:
+      operationId: get_jobs
+      x-bluebanquise-level: operator
+      summary: Last jobs
+      parameters:
+        - name: host
+          in: query
+          required: false
+          description: Only the jobs of this node.
+          schema: {type: string}
+      responses:
+        '200':
+          description: At most 50 jobs, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items: {$ref: '#/components/schemas/SlurmJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/jobs/{job_id}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: get_job
+      x-bluebanquise-level: operator
+      summary: State of a job
+      responses:
+        '200':
+          description: The job, with the result of every node once it ended.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SlurmJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: A WebUI user (bluebanquise_webui_users), shared by every pack.
+  parameters:
+    Hostname:
+      name: hostname
+      in: path
+      required: true
+      schema: {type: string}
+      examples:
+        host:
+          value: c001
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      description: Job id, a UUID (any other value gets 404).
+      schema: {type: string}
+  headers:
+    RetryAfter:
+      description: Seconds to wait before the next try.
+      schema: {type: integer, minimum: 1}
+    WWWAuthenticate:
+      description: Always Basic realm="BlueBanquise".
+      schema: {type: string}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, description: What went wrong, for a person.}
+    FederatorSummary:
+      type: object
+      description: >-
+        Federator contract (version in info x-bluebanquise-contract): the whole cluster map in one
+        call. Fields are only ever added.
+      required: [contract, pack, version, as_of, refresh, cluster, hosts]
+      properties:
+        contract: {type: integer, description: Version of the federator contract., examples: [1]}
+        pack: {type: string, examples: [supervision]}
+        version: {type: string, description: Version of the pack., examples: [1.1.0]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+        refresh: {type: integer, description: Seconds between two refreshes of the data.}
+        cluster:
+          type: object
+          required: [state, text]
+          properties:
+            state: {type: string, enum: [ok, error, unknown, maintenance]}
+            text: {type: string, examples: [510 ok, 2 error]}
+        hosts:
+          type: object
+          description: Every host of the pack, by name.
+          additionalProperties: {$ref: '#/components/schemas/FederatorHost'}
+    FederatorHost:
+      type: object
+      required: [state, text, url, as_of]
+      properties:
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        text: {type: string, examples: [ok]}
+        url: {type: string, description: Page of the host, relative to the pack., examples: [hosts/c001]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+    FederatorHostSummary:
+      type: object
+      description: Federator contract for one host. Packs add their own fields.
+      required: [contract, as_of, refresh, state, text, url]
+      properties:
+        contract: {type: integer, examples: [1]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+        refresh: {type: integer, description: Seconds between two refreshes of the data.}
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        text: {type: string, examples: [ok]}
+        url: {type: string, description: Page of the host, relative to the pack., examples: [hosts/c001]}
+    StateCounts:
+      type: object
+      required: [ok, maintenance, error, unknown]
+      properties:
+        ok: {type: integer}
+        maintenance: {type: integer}
+        error: {type: integer}
+        unknown: {type: integer}
+    Nodeset:
+      type: string
+      description: >-
+        Node names, ranges and lists, only nodes known to Slurm, at most 1000 characters. No
+        @group, wildcard or space.
+      pattern: '^[A-Za-z0-9_.\-\[\],]+$'
+      maxLength: 1000
+      examples: ['c[001-004],login1']
+    SlurmNode:
+      type: object
+      required: [host, group, slurm_state, reason, reason_time, partitions, state, text, drained, as_of]
+      properties:
+        host: {type: string, examples: [c001]}
+        group: {type: string, description: Function group of the host in the inventory, or none.}
+        slurm_state:
+          type: string
+          description: State given by sinfo, with its flags (* not responding...).
+          examples: ['mixed', 'drained', 'idle*']
+        reason: {type: string, description: Reason of the last drain or down, empty when none.}
+        reason_time: {type: string, description: Time of the reason, empty when none.}
+        partitions:
+          type: array
+          items: {type: string}
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        text: {type: string}
+        drained: {type: boolean, description: Drained, and no job left on the node.}
+        as_of: {$ref: '#/components/schemas/SlurmAsOf'}
+    SlurmCpus:
+      type: object
+      description: CPUs of the cluster, empty when Slurm was never read.
+      properties:
+        allocated: {type: integer}
+        idle: {type: integer}
+        other: {type: integer}
+        total: {type: integer}
+    SlurmJobCounts:
+      type: object
+      description: Slurm jobs of the cluster, empty when Slurm was never read.
+      properties:
+        running: {type: integer}
+        pending: {type: integer}
+    SlurmAsOf:
+      type: [integer, 'null']
+      description: Time the worker last read Slurm, in seconds since 1970, null when never.
+    SlurmReadError:
+      type: [string, 'null']
+      description: Why the last read of Slurm failed (the data gets old), null when it worked.
+    SlurmJob:
+      type: object
+      required: [job, action, hosts, by, started, state, message, ended, results]
+      properties:
+        job: {type: string, format: uuid}
+        action: {type: string, enum: [drain, resume]}
+        hosts: {type: string, examples: ['c[001-004]']}
+        reason: {type: [string, 'null'], description: Reason of a drain, null for a resume.}
+        by: {type: string, description: User who asked for the job.}
+        started: {type: integer, description: Seconds since 1970.}
+        state: {type: string, enum: [running, success, failed]}
+        message: {type: string, examples: [Waiting for the worker]}
+        ended: {type: [integer, 'null'], description: Seconds since 1970, null while running.}
+        results:
+          type: object
+          description: Result of every node, once the job ended.
+          additionalProperties:
+            type: object
+            required: [ok, detail]
+            properties:
+              ok: {type: boolean}
+              detail: {type: string}
+  responses:
+    JobStarted:
+      description: Job requested. Follow it at url (relative to the pack).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [job, url, message]
+            properties:
+              job: {type: string, format: uuid}
+              url: {type: string, examples: [api/jobs/3f0b6c9e-8f53-4c1b-9d0e-2a7d2c6b1e11]}
+              message: {type: string}
+    BadRequest:
+      description: The body is not valid (the message says why). Nothing was done.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: A running job already holds one of these nodes. Nothing was done.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    UnsupportedMediaType:
+      description: Write requests must be sent as JSON (Content-Type application/json).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: >-
+        No user, unknown user, wrong password, or the user logout: the browser shows its login
+        window.
+      headers:
+        WWW-Authenticate: {$ref: '#/components/headers/WWWAuthenticate'}
+      content:
+        text/html:
+          schema: {type: string, description: A short text page, the same for every route.}
+    Forbidden:
+      description: The user has not the level of the operation.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: No such host, or no such job.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    TooManyRequests:
+      description: Too many failed logins from this client address. No password was checked.
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}

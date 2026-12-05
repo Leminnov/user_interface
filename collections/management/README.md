@@ -78,6 +78,23 @@ identical. The CI checks both, run it before committing:
 python3 resources/workflow/check_duplicated_files.py
 ```
 
+## Local demo
+
+To try the WebUI in a browser without a cluster, run the four real packs on your machine with
+demo data, from the root of the repository:
+
+```
+pip install -r tests/requirements.txt
+python3 resources/workflow/webui_demo.py
+```
+
+Then open http://127.0.0.1:8180/ and log in as `admin` / `admin-pw`, `op` / `op-pw` (operator) or
+`view` / `view-pw` (viewer). The demo data covers about ten hosts in various states: a host in
+maintenance, an SSH host key error, a BMC error, drained and down Slurm nodes, events and console
+logs. No worker or probe daemon runs, so jobs asked from the pages stay `running`. Options:
+`--port`, `--bind` (127.0.0.1 by default: the demo passwords are public) and `--data <folder>`
+(kept after the demo; by default a temporary folder, removed at exit). Stop it with Ctrl+C.
+
 ## Testing a federator without the other packs
 
 `resources/workflow/webui_fake_pack.py` is a fake pack, for tests only (it accepts any user): it
