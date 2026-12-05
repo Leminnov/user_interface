@@ -49,6 +49,28 @@ glance, keyboard-usable maps.
   `aria-label` to the same text (overview, supervision, slurm and operation maps).
   - The legend squares use the same class, so they grow too, which keeps them consistent.
 
+## As implemented
+
+- **Icon:** the 20 iceberg paths of the official light SVG (the 12 wordmark paths dropped), fills
+  kept as in the logo (`#108bde`, the five above-water ones at 30% opacity), outlines in
+  `currentColor`, numbers rounded to one decimal, square viewBox measured by Chromium. At 28 and
+  16 pixels the logo's own stroke widths (0.7 to 1 unit of 135) came out at about 0.2px, nearly
+  invisible: the strokes are drawn at a fixed 1px (`vector-effect="non-scaling-stroke"`), compared
+  side by side with 1.5px, which smudged at 16px. Inline icon 3.6 KB, favicon data URI 3.8 KB:
+  about 7.4 KB per page, not 4 KB.
+- **Wordmark contrast:** "Blue" `#108bde` measured 3.48:1 on the light top bar and 4.74:1 on the
+  dark one. The brand is 1.25rem (20px) and is set to weight 700, which makes it large text for
+  WCAG 1.4.3, where 3:1 is required; the official blue is kept in both themes. "Banquise" is 7.0:1
+  (light) and 5.8:1 (dark), the icon outline 12.1:1 and 14.6:1.
+- **Pack cards:** the state is in `data-state` on the card (set by the script), the band color in
+  CSS; the state colors became shared variables (`--webui-state-*`) used by the squares and the
+  bands. The federator host page got the same cards.
+- **Accessible names:** a shared `labelTile(tile, text)` sets `title` and `aria-label`, and
+  `role="img"` on squares without a link (viewers), so they have a name too.
+- **Tests:** the layout test now reads the wordmark from `.webui-brand-text` and checks the icon
+  (`aria-hidden`) and the favicon (data URI, under 4 KB) on every page; the explorer test that
+  forbids outside URLs allows `data:image/` URIs, which load nothing.
+
 ## Risks / Trade-offs
 
 - [The inline SVG makes every page about 4 KB bigger] → Pages are small and served on the

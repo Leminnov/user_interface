@@ -12,4 +12,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Browser check with the demo (Chromium, light and dark, 1280 and 390): icon and wordmark visible with a contrast of at least 3:1 for the icon and 4.5:1 for the text; no 404 for a favicon in the network log; cards three per row at 1280 and one at 390 with equal heights; host squares at least 1.4rem; tabbing to a host square shows an outline; `aria-label` equals `title`. Save screenshots for review. Verify all pass.
+- [x] 3.1 Browser check with the demo (Chromium, light and dark, 1280 and 390): icon and wordmark visible with a contrast of at least 3:1 for the icon and 4.5:1 for the text; no 404 for a favicon in the network log; cards three per row at 1280 and one at 390 with equal heights; host squares at least 1.4rem; tabbing to a host square shows an outline; `aria-label` equals `title`. Save screenshots for review. Verify all pass.
