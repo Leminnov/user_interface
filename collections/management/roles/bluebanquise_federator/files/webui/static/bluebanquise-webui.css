@@ -775,7 +775,7 @@ a.tile-host:focus-visible {
 }
 
 /* Overview and host page: one card per pack, all of the same height in a row, with the pack state
-   as a colored band on top and a badge (data-state, set by the page script), the facts as chips,
+   as a colored band on top (data-state, set by the page script), the facts as tiles or chips,
    and the age of the data at the bottom. The whole card is the link (its title link covers it):
    it lifts on hover, and shows a ring when the link has the keyboard focus. */
 .webui-pack-card {
@@ -834,44 +834,18 @@ a.tile-host:focus-visible {
   outline: none;
 }
 
-/* State badge: the state color of the chosen palette, its readable text color, a dot first */
-.webui-state-badge {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.35rem;
-  max-width: 60%;
-  padding: 0.2rem 0.7rem;
-  border-radius: 9999px;
-  background-color: var(--webui-state-unknown);
-  color: var(--webui-state-unknown-text);
+/* Notice of a card, when it can not show the numbers: loading, unavailable, old data, not managed
+   by the pack (the pack state itself is the band on top of the card) */
+.webui-card-notice {
+  flex: 0 1 auto;
   font-size: 0.8125rem;
   font-weight: 600;
-  line-height: 1.4;
+  color: var(--bulma-text-weak);
+  text-align: right;
 }
 
-.webui-state-badge::before {
-  content: "";
-  flex: 0 0 auto;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background-color: currentColor;
-}
-
-.webui-pack-card[data-state="ok"] .webui-state-badge {
-  background-color: var(--webui-state-ok);
-  color: var(--webui-state-ok-text);
-}
-
-.webui-pack-card[data-state="error"] .webui-state-badge {
-  background-color: var(--webui-state-error);
-  color: var(--webui-state-error-text);
-}
-
-.webui-pack-card[data-state="maintenance"] .webui-state-badge {
-  background-color: var(--webui-state-maintenance);
-  color: var(--webui-state-maintenance-text);
+.webui-card-notice[hidden] {
+  display: none;
 }
 
 .webui-facts {

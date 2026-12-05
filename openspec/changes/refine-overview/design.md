@@ -44,6 +44,10 @@ clusters (the list); no loss: states and Connect stay available.
   32/32, session 15/15, About 15/15, cross-origin writes 3/3; tests 394 (3.13) and 369 + 2
   skipped (3.9).
 
+- **After review: no state badge.** The pack state is the band on top of the card only;
+  `#pack-X-state` became a muted notice, hidden for a normal state, shown for loading, unavailable,
+  old data and "not managed by this pack".
+
 ## Risks / Trade-offs
 
 - [Other clusters' states are one click away instead of on the overview] → As asked; the list shows

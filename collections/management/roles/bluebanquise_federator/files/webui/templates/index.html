@@ -13,7 +13,7 @@
     <div class="box webui-pack-card" id="pack-{{ tile.name }}-card" data-state="unknown" data-pack="{{ tile.name }}" data-label="{{ tile.label }}">
       <div class="webui-pack-card-head">
         <a class="webui-pack-card-link" href="../{{ tile.name }}/">{{ tile.label }}</a>
-        <span class="webui-state-badge" id="pack-{{ tile.name }}-state">loading</span>
+        <span class="webui-card-notice" id="pack-{{ tile.name }}-state">loading</span>
       </div>
       <div class="webui-facts" id="pack-{{ tile.name }}-text"></div>
       <p class="webui-pack-card-age" id="pack-{{ tile.name }}-age"></p>
@@ -76,6 +76,8 @@ function renderPackTile(name, result) {
   const text = document.getElementById('pack-' + name + '-text');
   const age = document.getElementById('pack-' + name + '-age');
 
+  // The pack state is the band on top of the card; the notice only says what the numbers can not
+  state.hidden = false;
   if (!result.ok) {
     card.dataset.state = 'unknown';
     state.textContent = 'unavailable';
@@ -90,6 +92,7 @@ function renderPackTile(name, result) {
   } else {
     card.dataset.state = summary.cluster.state;
     state.textContent = summary.cluster.state;
+    state.hidden = true;
   }
   // The facts as tiles when the pack gives them as data, else its text as chips (older packs)
   if (Array.isArray(summary.cluster.facts) && summary.cluster.facts.length > 0) {

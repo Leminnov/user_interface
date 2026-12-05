@@ -13,7 +13,7 @@
     <div class="box webui-pack-card" id="pack-{{ tile.name }}-card" data-state="unknown" data-pack="{{ tile.name }}" data-label="{{ tile.label }}">
       <div class="webui-pack-card-head">
         <a class="webui-pack-card-link" id="pack-{{ tile.name }}-link" href="../{{ tile.name }}/">{{ tile.label }}</a>
-        <span class="webui-state-badge" id="pack-{{ tile.name }}-state">loading</span>
+        <span class="webui-card-notice" id="pack-{{ tile.name }}-state">loading</span>
       </div>
       <div class="webui-facts" id="pack-{{ tile.name }}-text"></div>
       <p class="webui-pack-card-age" id="pack-{{ tile.name }}-age"></p>
@@ -58,6 +58,8 @@ function renderPackTile(name, result) {
   link.href = '../' + name + '/';
   age.textContent = '';
   card.dataset.state = 'unknown';
+  // The state is the band on top of the card; the notice only says what the text can not
+  state.hidden = false;
   if (!result.ok && result.status === 404 && result.answeredByPack) {
     // The pack works, but has nothing to say about this host (a 404 from Apache instead means
     // that the pack is not installed)
@@ -78,6 +80,7 @@ function renderPackTile(name, result) {
   } else {
     card.dataset.state = summary.state;
     state.textContent = summary.state;
+    state.hidden = true;
   }
   showFacts(text, summary.text);
   age.textContent = 'Data from ' + ageText(summary.as_of);
