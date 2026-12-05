@@ -13,6 +13,7 @@ the level given to each route in ROUTE_LEVELS (webui_auth.py, users of bluebanqu
 REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml):
   GET /api/hosts          hosts of the inventory, with their function group (for the cluster map)
   GET /api/hosts/<host>   inventory facts of a host: groups, network interfaces
+  GET /api/about          versions of the federator (the other packs give theirs in their summary)
 
 WebUI (Jinja pages, Bulma, plain JavaScript):
   GET /               cluster overview: one tile per pack, and the cluster map
@@ -39,6 +40,9 @@ import webui_auth  # noqa: E402
 
 SETTINGS_FILE = '/etc/bluebanquise/bluebanquise-federator/bluebanquise-federator.yml'
 
+# Federator contract spoken by the packs (their GET /api/summary), given in GET /api/about
+CONTRACT = 1
+
 app = Flask(__name__, static_folder=None)
 
 # Loaded once at startup in main(), the role restarts the service when they change.
@@ -53,6 +57,7 @@ ROUTE_LEVELS = {
     'get_openapi': 'viewer',
     'get_hosts': 'viewer',
     'get_host': 'operator',
+    'get_about': 'viewer',
     # WebUI
     'index_page': 'viewer',
     'packs_page': 'viewer',
@@ -133,6 +138,18 @@ def get_host(hostname):
     return jsonify(answer)
 
 
+@app.route('/api/about', methods=['GET'])
+def get_about():
+    """Versions of the federator, as the other packs give them in their summary: for About."""
+    return jsonify({
+        'contract': CONTRACT,
+        'pack': 'cluster',
+        'version': settings['version'],
+        'collection': settings.get('collection_version'),
+        'bluebanquise': settings.get('bluebanquise_version'),
+    })
+
+
 @app.route('/api/openapi.yaml', methods=['GET'])
 def get_openapi():
     """OpenAPI description of this REST API (files/openapi.yaml of the role), read at each request
@@ -154,6 +171,8 @@ def page(template, **values):
         template,
         pack='cluster',
         version=settings['version'],
+        collection_version=settings.get('collection_version'),
+        compatible_bluebanquise=settings.get('compatible_bluebanquise', ''),
         packs=settings['webui_packs'],
         pack_menu=[{'label': 'Packs', 'url': 'packs'}, {'label': 'API explorer', 'url': 'api-docs'}],
         user=g.user['name'],

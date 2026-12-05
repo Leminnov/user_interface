@@ -1,5 +1,7 @@
 ---
 bluebanquise_slurm_role_version: 1.0.0
+# Version of the WebUI collection (galaxy.yml), the same in every pack role (checked by the tests)
+bluebanquise_slurm_collection_version: 0.1.0
 
 bluebanquise_slurm_packages_to_install:
   - bluebanquise-venv

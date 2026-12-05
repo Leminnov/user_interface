@@ -16,6 +16,8 @@ Values given by the pack to every page:
   pack_menu  pages of this pack, listed under it in the menu: list of {label, url}, can be empty
   user       name of the logged in user
   level      level of the logged in user: viewer, operator or admin
+  collection_version      version of the WebUI collection (About)
+  compatible_bluebanquise range of BlueBanquise core versions this WebUI supports (About)
   host       host of a host page (optional)
 
 Logo: the iceberg of the official BlueBanquise logo (bluebanquise/documentation,
@@ -59,7 +61,8 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
     }
   </script>
 </head>
-<body data-script-root="{{ request.script_root }}" data-host="{{ host | default('') }}" data-level="{{ level }}">
+<body data-script-root="{{ request.script_root }}" data-host="{{ host | default('') }}" data-level="{{ level }}"
+      data-collection-version="{{ collection_version or '' }}" data-compatible-bluebanquise="{{ compatible_bluebanquise or '' }}">
 
   <!-- Top bar: BlueBanquise on the left, the session on the right, on every page -->
   <header class="webui-topbar">

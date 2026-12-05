@@ -338,6 +338,19 @@ components:
         contract: {type: integer, description: Version of the federator contract., examples: [1]}
         pack: {type: string, examples: [supervision]}
         version: {type: string, description: Version of the pack., examples: [1.1.0]}
+        collection:
+          type: [string, 'null']
+          description: >-
+            Version of the WebUI collection (bluebanquise.management) the pack was deployed from.
+            Absent from packs deployed before it was added.
+          examples: [0.1.0]
+        bluebanquise:
+          type: [string, 'null']
+          description: >-
+            Version of the BlueBanquise core collection (bluebanquise.infrastructure) found on the
+            Ansible controller when the pack was deployed, null when it could not be read. Absent
+            from packs deployed before it was added.
+          examples: [3.4.1]
         as_of: {type: integer, description: Time of the data, in seconds since 1970.}
         refresh: {type: integer, description: Seconds between two refreshes of the data.}
         cluster:

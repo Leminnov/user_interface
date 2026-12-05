@@ -27,6 +27,10 @@ api_bind: {{ bluebanquise_supervision_api_bind }}
 api_port: {{ bluebanquise_supervision_api_port }}
 url_prefix: {{ bluebanquise_supervision_url_prefix }}
 version: {{ bluebanquise_supervision_role_version }}
+# Versions shown in About, and the BlueBanquise range this WebUI supports
+collection_version: {{ bluebanquise_supervision_collection_version | to_json }}
+bluebanquise_version: {{ (bluebanquise_webui_bluebanquise_version | default('', true) or none) | to_json }}
+compatible_bluebanquise: {{ bluebanquise_webui_compatible_bluebanquise | default(bluebanquise_supervision_compatible_bluebanquise) | to_json }}
 # Left menu of the WebUI (bluebanquise_webui_packs)
 webui_packs:
 {% for pack in bluebanquise_webui_packs | default([{'name': 'supervision', 'label': 'Supervision'}], true) %}

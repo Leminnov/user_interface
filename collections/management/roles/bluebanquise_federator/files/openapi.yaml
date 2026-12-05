@@ -42,6 +42,39 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/about:
+    get:
+      operationId: get_about
+      x-bluebanquise-level: viewer
+      summary: Versions of the federator
+      description: >-
+        The federator's versions, as the other packs give theirs in their summary (GET
+        /api/summary): read by the About dialog of every page.
+      responses:
+        '200':
+          description: Versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contract, pack, version, collection, bluebanquise]
+                properties:
+                  contract: {type: integer, description: Federator contract spoken by the packs., examples: [1]}
+                  pack: {type: string, examples: [cluster]}
+                  version: {type: string, description: Version of the federator., examples: [1.0.0]}
+                  collection:
+                    type: [string, 'null']
+                    description: Version of the WebUI collection (bluebanquise.management).
+                    examples: [0.1.0]
+                  bluebanquise:
+                    type: [string, 'null']
+                    description: >-
+                      Version of the BlueBanquise core collection (bluebanquise.infrastructure) found
+                      on the Ansible controller at deployment, null when it could not be read.
+                    examples: [3.4.1]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /api/hosts:
     get:
       operationId: get_hosts

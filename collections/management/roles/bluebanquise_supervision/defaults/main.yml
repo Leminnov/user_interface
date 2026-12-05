@@ -75,3 +75,9 @@ bluebanquise_supervision_exporter_port: 9810
 bluebanquise_supervision_sudoers_commands: []
 
 bluebanquise_supervision_log_level: INFO
+
+# Range of BlueBanquise core versions (bluebanquise.infrastructure) this WebUI supports, shown in
+# About: a pack deployed with a version outside it gets a warning. To change it, set
+# bluebanquise_webui_compatible_bluebanquise in the inventory, shared by all packs like
+# bluebanquise_webui_packs. Clauses >=, >, <, <=, == joined by commas.
+bluebanquise_supervision_compatible_bluebanquise: ">=3.0,<4.0"

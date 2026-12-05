@@ -1,5 +1,7 @@
 ---
 bluebanquise_federator_role_version: 1.0.0
+# Version of the WebUI collection (galaxy.yml), the same in every pack role (checked by the tests)
+bluebanquise_federator_collection_version: 0.1.0
 
 bluebanquise_federator_packages_to_install:
   - bluebanquise-venv

@@ -35,7 +35,8 @@ def post(client, path, body, user='op', method='post'):
 @pytest.fixture
 def federator(webui_users):
     module = load_pack('bluebanquise_federator', 'bluebanquise-federator')
-    module.settings = {'openapi_file': role_path('bluebanquise_federator', 'files', 'openapi.yaml')}
+    module.settings = {'openapi_file': role_path('bluebanquise_federator', 'files', 'openapi.yaml'),
+                       'version': '1.0.0', 'collection_version': '0.1.0', 'bluebanquise_version': '3.4.1'}
     module.hosts = {
         'c001': {'group': 'fn_compute', 'groups': ['fn_compute', 'os_el9'],
                  'network_interfaces': [{'interface': 'eno1', 'ip4': '10.10.3.1', 'network': 'net-1'}]},
@@ -48,6 +49,13 @@ def test_federator_hosts(federator):
     response = get(federator, '/api/hosts', 'view')
     assert response.status_code == 200
     assert response.get_json()['hosts'][0] == {'host': 'c001', 'group': 'fn_compute'}
+
+
+def test_federator_about(federator):
+    """specs/webui-version-compatibility: the federator's versions, for About"""
+    response = get(federator, '/api/about', 'view')
+    assert response.status_code == 200
+    assert response.get_json() == {'contract': 1, 'pack': 'cluster', 'version': '1.0.0', 'collection': '0.1.0', 'bluebanquise': '3.4.1'}
 
 
 def test_federator_host(federator):
@@ -73,7 +81,7 @@ def operation(tmp_path, webui_users):
     module.settings = {
         'jobs_path': str(tmp_path / 'jobs'), 'requests_path': str(tmp_path / 'requests'),
         'power_file': str(tmp_path / 'power.yml'), 'console_path': str(tmp_path / 'consoles'),
-        'status_interval': 60, 'version': '1.0.0',
+        'status_interval': 60, 'version': '1.0.0', 'collection_version': '0.1.0', 'bluebanquise_version': None,
     }
     module.hosts = {name: {'group': 'fn_compute', 'bmc': name + '-bmc', 'protocol': 'IPMI'} for name in ('c001', 'c002', 'c003')}
     module.tmp_path = tmp_path
@@ -84,6 +92,8 @@ def test_operation_summary_and_hosts(operation):
     module, client = operation
     summary = get(client, '/api/summary', 'view').get_json()
     assert summary['hosts']['c002']['state'] == 'error'
+    # specs/webui-version-compatibility: versions in the summary, null when the core version is unknown
+    assert (summary['collection'], summary['bluebanquise']) == ('0.1.0', None)
     hosts = get(client, '/api/hosts').get_json()
     assert hosts['counts'] == {'on': 1, 'off': 0, 'error': 1, 'unknown': 1}
     assert get(client, '/api/hosts/c001').get_json()['power'] == 'on'
@@ -138,6 +148,7 @@ def slurm(tmp_path, webui_users):
     module.settings = {
         'state_file': str(tmp_path / 'state.yml'), 'jobs_path': str(tmp_path / 'jobs'),
         'requests_path': str(tmp_path / 'requests'), 'refresh_interval': 30, 'version': '1.0.0',
+        'collection_version': '0.1.0', 'bluebanquise_version': '3.4.1',
     }
     module.hosts = {'c001': {'group': 'fn_compute'}}
     return module, client_for(module, webui_users, 'slurm')
@@ -179,6 +190,7 @@ def supervision(tmp_path, webui_users):
     module.settings = {
         'hosts_data_path': str(tmp_path / 'hosts'), 'jobs_path': str(tmp_path / 'jobs'),
         'requests_path': str(tmp_path / 'requests'), 'loop_interval': 1800, 'version': '1.1.0',
+        'collection_version': '0.1.0', 'bluebanquise_version': '3.4.1',
     }
     module.hosts = {'c001': {'group': 'fn_compute'}, 'c002': {'group': 'fn_compute'}, 'c003': {'group': 'none'}}
     common = module.common
@@ -204,6 +216,7 @@ def test_supervision_reads(supervision):
     module, client = supervision
     summary = get(client, '/api/summary', 'view').get_json()
     assert summary['cluster']['state'] == 'error'
+    assert (summary['collection'], summary['bluebanquise']) == ('0.1.0', '3.4.1')
     assert summary['hosts']['c003']['text'] == 'never probed'
     assert get(client, '/api/hosts').get_json()['counts'] == {'ok': 1, 'error': 1, 'maintenance': 0, 'unknown': 1}
     host = get(client, '/api/hosts/c001').get_json()

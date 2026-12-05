@@ -284,6 +284,25 @@ def keep_current(folder):
             last_probes = now
 
 
+# ─── versions shown in About ────────────────────────────────────────────────────
+# As a deployment writes them in the pack settings: the collection version (galaxy.yml), the range
+# of the role defaults, and a BlueBanquise core version (a demo value: no controller here).
+
+def read_galaxy_version():
+    with open(os.path.join(ROLES, '..', 'galaxy.yml')) as f:
+        return str(yaml.safe_load(f)['version'])
+
+
+def read_compatible_range():
+    with open(os.path.join(ROLES, 'bluebanquise_federator', 'defaults', 'main.yml')) as f:
+        return yaml.safe_load(f)['bluebanquise_federator_compatible_bluebanquise']
+
+
+COLLECTION_VERSION = read_galaxy_version()
+COMPATIBLE_BLUEBANQUISE = read_compatible_range()
+DEMO_BLUEBANQUISE_VERSION = '3.4.1'
+
+
 # ─── the demo application ───────────────────────────────────────────────────────
 
 def build_app(folder):
@@ -307,7 +326,9 @@ def build_app(folder):
         hosts, settings = pack_data[role]
         files = os.path.abspath(os.path.join(ROLES, role, 'files'))
         module.settings = dict({'version': 'demo', 'webui_packs': MENU, 'webui_path': os.path.join(files, 'webui'),
-                                'openapi_file': os.path.join(files, 'openapi.yaml')}, **settings)
+                                'openapi_file': os.path.join(files, 'openapi.yaml'),
+                                'collection_version': COLLECTION_VERSION, 'bluebanquise_version': DEMO_BLUEBANQUISE_VERSION,
+                                'compatible_bluebanquise': COMPATIBLE_BLUEBANQUISE}, **settings)
         module.hosts = hosts
         module.app.template_folder = os.path.join(files, 'webui', 'templates')
         apps['/webui/' + prefix] = module.app

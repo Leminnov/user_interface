@@ -7,6 +7,11 @@
   tags:
     - always
 
+- name: "include_tasks <|> Read the versions shown in About"
+  ansible.builtin.include_tasks: versions.yml
+  tags:
+    - always
+
 - name: "include_tasks <|> Check the inventory before any change"
   ansible.builtin.include_tasks: checks.yml
   tags:

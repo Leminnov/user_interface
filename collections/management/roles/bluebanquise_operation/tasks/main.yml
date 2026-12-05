@@ -7,6 +7,11 @@
   tags:
     - always
 
+- name: "include_tasks <|> Read the versions shown in About"
+  ansible.builtin.include_tasks: versions.yml
+  tags:
+    - always
+
 - name: "package <|> Install packages"
   ansible.builtin.package:
     name: "{{ bluebanquise_operation_packages_to_install }}"

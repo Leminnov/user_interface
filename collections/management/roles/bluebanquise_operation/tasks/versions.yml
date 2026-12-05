@@ -1,0 +1,43 @@
+---
+# DUPLICATED FILE: any change made to this file must be made identically in every copy below.
+# Copies:
+#   collections/management/roles/bluebanquise_federator/tasks/versions.yml
+#   collections/management/roles/bluebanquise_supervision/tasks/versions.yml
+#   collections/management/roles/bluebanquise_slurm/tasks/versions.yml
+#   collections/management/roles/bluebanquise_operation/tasks/versions.yml
+#
+# versions.yml: the BlueBanquise core version (bluebanquise.infrastructure collection) present on
+# the Ansible controller, the one deploying the cluster, written into the pack settings and shown
+# in About. Read once per play; any failure gives null and never fails the play.
+# bluebanquise_webui_bluebanquise_version is shared on purpose by every WebUI pack role (read once
+# by the first role, reused by the others, and settable in the inventory to skip the reading): it
+# cannot carry a role prefix, hence the noqa below.
+
+- name: "command <|> Read the BlueBanquise core version on the controller"  # noqa: var-naming[no-role-prefix]
+  ansible.builtin.command:
+    cmd: ansible-galaxy collection list bluebanquise.infrastructure --format json
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  register: bluebanquise_webui_collections
+  when: bluebanquise_webui_bluebanquise_version is not defined
+
+# The answer maps each collection path to the collections found there: the highest version wins
+- name: "set_fact <|> Keep the BlueBanquise core version"  # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    bluebanquise_webui_bluebanquise_version: >-
+      {%- set ns = namespace(version=none) -%}
+      {%- if bluebanquise_webui_collections.rc | default(1) == 0 and bluebanquise_webui_collections.stdout | default('') | trim | first == '{' -%}
+      {%- for path in (bluebanquise_webui_collections.stdout | from_json).values() -%}
+      {%- set found = path.get('bluebanquise.infrastructure', {}).get('version') -%}
+      {%- if found and found != '*' and (ns.version is none or found is version(ns.version, '>')) -%}
+      {%- set ns.version = found -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {{ ns.version }}
+  run_once: true
+  when: bluebanquise_webui_bluebanquise_version is not defined
