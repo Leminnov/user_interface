@@ -48,3 +48,29 @@ python3 resources/workflow/check_duplicated_files.py
 answers the summary routes of the federator contract with what a JSON file says, so a test can
 show a pack with old data, an unknown contract or a hung daemon (stop it with `kill -STOP`). See
 its header to run it behind Apache.
+
+## Development
+
+CI (`.github/workflows/ci.yml`) runs these checks on every pull request and on every push to
+`main`. Run them from the root of the repository before committing, in a Python virtual
+environment:
+
+```
+# Static analysis (same configuration as bluebanquise/bluebanquise)
+pip install -r tests/requirements-lint.txt
+ansible-galaxy collection install community.general
+flake8 collections/management resources/workflow tests --statistics --ignore E501,E226,W503
+yamllint -c .yamllint collections/
+ansible-lint collections/
+
+# Duplicated WebUI files
+python3 resources/workflow/check_duplicated_files.py
+
+# Unit tests: no root, network, Slurm or BMC needed (CI runs them on Python 3.9 and 3.13)
+pip install -r tests/requirements.txt
+python3 -m pytest
+```
+
+The unit tests (`tests/`) load each pack daemon from its role, with the `lib` folder of that role,
+and cover the checks that protect Slurm, the BMCs and the files: users and levels, JSON writes,
+audit lines, nodesets, Slurm reasons, the Slurm node wrapper, job ids and the drift check.

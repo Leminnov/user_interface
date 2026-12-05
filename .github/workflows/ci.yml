@@ -1,0 +1,81 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Static analysis
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup python environment
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Install tools
+        run: pip install -r tests/requirements-lint.txt
+
+      - name: Install collection dependencies
+        run: ansible-galaxy collection install community.general
+
+      - name: Check python code
+        run: flake8 collections/management resources/workflow tests --statistics --ignore E501,E226,W503
+
+      - name: Check YAML files
+        run: yamllint -c .yamllint collections/
+
+      - name: Run ansible linter
+        run: ansible-lint collections/
+
+  duplicated-files:
+    name: Duplicated WebUI files
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check duplicated WebUI files
+        run: python3 resources/workflow/check_duplicated_files.py
+
+  unit-tests:
+    name: Unit tests (Python ${{ matrix.python-version }})
+    # Python 3.9 (system python3 of RHEL 9, used by the Slurm node wrapper) is not built for
+    # Ubuntu 26.04 runners
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.13']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup python environment
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install packages
+        run: pip install -r tests/requirements.txt
+
+      - name: Run unit tests
+        run: python -m pytest -v

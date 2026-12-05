@@ -45,9 +45,12 @@
   log file. This checks the real exit codes and that no `scontrol` call happens on refusal.
 - **CI layout:** one workflow, `ci.yml`, with three jobs so failures are separate: `lint`
   (flake8, yamllint, ansible-lint after `ansible-galaxy collection install community.general`),
-  `duplicated-files`, and `unit-tests` (matrix: Python 3.9 and 3.13). Actions are pinned to major
-  versions (`actions/checkout@v4`, `actions/setup-python@v5`). Upstream still uses `@v1`/`@v2`,
-  whose Node runtimes GitHub has deprecated.
+  `duplicated-files`, and `unit-tests` (matrix: Python 3.9 and 3.13). Actions are pinned to
+  commit SHAs with a version comment (`actions/checkout` v7.0.1, `actions/setup-python` v7.1.0,
+  the latest releases at implementation time), as zizmor requires. Upstream still uses
+  `@v1`/`@v2`, whose Node runtimes GitHub has deprecated. Jobs run on `ubuntu-24.04`, because
+  `actions/python-versions` has no Python 3.9 build for Ubuntu 26.04. The workflow token is
+  read-only (`permissions: contents: read`), and checkout does not keep credentials.
 - **Copy the upstream lint config files as is**, so a finding means the same thing in both
   repositories.
 
