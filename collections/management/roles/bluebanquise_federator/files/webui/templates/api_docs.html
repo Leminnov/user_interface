@@ -1,0 +1,32 @@
+{% extends "webui_base.html" %}
+
+{% block title %}API explorer{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="static/swagger-ui/swagger-ui.css">
+
+<h1 class="title">API explorer</h1>
+<p class="mb-4">The REST API of each pack, from the OpenAPI description it serves
+(<code>GET ../&lt;pack&gt;/api/openapi.yaml</code>). <strong>Try it out</strong> sends real requests,
+with your login and your level: write operations really act on the cluster.</p>
+
+<div class="field">
+  <label class="label" for="api-pack">Pack</label>
+  <div class="control">
+    <div class="select">
+      <select id="api-pack">
+        {% for spec in specs %}
+        <option value="{{ spec.url }}" data-name="{{ spec.name }}">{{ spec.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</div>
+
+<div id="swagger-ui" class="webui-api-explorer"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="static/swagger-ui/swagger-ui-bundle.js"></script>
+<script src="static/bluebanquise-api-docs.js"></script>
+{% endblock %}

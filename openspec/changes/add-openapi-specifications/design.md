@@ -121,9 +121,14 @@ request (no restart needed after an upgrade). The route is described in the docu
   menu (`pack_menu`). Template `api_docs.html` extends `webui_base.html`. The init code is in an
   external static file (`bluebanquise-api-docs.js`), keeping the WebUI rule that no data goes
   inside `<script>`.
-- Swagger UI `urls` are built from `bluebanquise_webui_packs` (already in the federator settings):
-  `../<name>/api/openapi.yaml`, plus the federator's own. Requests are same-origin, so the
+- The pack list is built from `bluebanquise_webui_packs` (already in the federator settings):
+  `../<name>/api/openapi.yaml`, plus the federator's own. As implemented, it is a select in the
+  page that re-creates Swagger UI with the chosen description (`?pack=<name>` in the address)
+  instead of Swagger UI's `urls`. `urls` needs the "standalone preset", one more vendored file,
+  and the select keeps a stopped pack's error separate. Requests are same-origin, so the
   browser adds its cached WebUI login. Swagger UI's own "Authorize" is not needed.
+- The vendored files are about 2.0 MB (bundle 1.8 MB, CSS 0.2 MB, three license files), not the
+  1.6 MB first estimated.
 - `validatorUrl: null`. Otherwise Swagger UI sends every description to `validator.swagger.io`,
   which is an external request (it breaks offline use and leaks the API).
 - Writes from "Try it out" are sent as JSON by Swagger UI, so they pass the JSON-only rule.

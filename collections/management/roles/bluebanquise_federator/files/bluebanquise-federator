@@ -18,6 +18,7 @@ WebUI (Jinja pages, Bulma, plain JavaScript):
   GET /               cluster overview: one tile per pack, and the cluster map
   GET /hosts/<host>   host page: one tile per pack
   GET /packs          packs page: is each pack reachable, its version, the age of its data
+  GET /api-docs       API explorer: Swagger UI on the OpenAPI description of every pack
   GET /static/...     CSS and JavaScript files
 
 The daemon listens on 127.0.0.1 only. Apache serves it under /webui/cluster/ (url_prefix of the
@@ -56,6 +57,7 @@ ROUTE_LEVELS = {
     'index_page': 'viewer',
     'packs_page': 'viewer',
     'host_page': 'operator',
+    'api_docs_page': 'viewer',
     'static_file': 'viewer',
 }
 
@@ -153,7 +155,7 @@ def page(template, **values):
         pack='cluster',
         version=settings['version'],
         packs=settings['webui_packs'],
-        pack_menu=[{'label': 'Packs', 'url': 'packs'}],
+        pack_menu=[{'label': 'Packs', 'url': 'packs'}, {'label': 'API explorer', 'url': 'api-docs'}],
         user=g.user['name'],
         level=g.user['role'],
         **values,
@@ -184,6 +186,25 @@ def host_page(hostname):
     if hostname not in hosts:
         return error('{} is not in the inventory'.format(hostname), 404)
     return page('host.html', host=hostname, tiles=other_packs())
+
+
+def api_specs():
+    """OpenAPI description of each pack of the menu, for the API explorer: {name, label, url},
+    url relative to the federator (its <base href>). The federator's own comes first."""
+    specs = [{'name': 'cluster', 'label': 'Cluster overview (federator)', 'url': 'api/openapi.yaml'}]
+    for entry in settings['webui_packs']:
+        if entry['name'] != 'cluster':
+            specs.append({'name': entry['name'], 'label': entry['label'],
+                          'url': '../{}/api/openapi.yaml'.format(entry['name'])})
+    return specs
+
+
+@app.route('/api-docs', methods=['GET'])
+def api_docs_page():
+    """API explorer: Swagger UI (vendored in static/swagger-ui/, no Internet access needed) on the
+    OpenAPI description each pack serves. Requests of "Try it out" go to the packs with the login of
+    the browser: same levels and checks as any client."""
+    return page('api_docs.html', specs=api_specs())
 
 
 @app.route('/static/<path:filename>', methods=['GET'])

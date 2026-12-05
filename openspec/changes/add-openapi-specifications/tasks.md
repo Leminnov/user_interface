@@ -25,9 +25,9 @@
 
 ## 5. API explorer in the federator
 
-- [ ] 5.1 Vendor Swagger UI 5.36.0 from the npm tarball (`swagger-ui-bundle.js`, `swagger-ui.css`, `LICENSE`, `VERSION` with the tarball sha512) into `bluebanquise_federator/files/webui/static/swagger-ui/`, and document the update procedure in the federator README. Verify the recorded checksum matches the tarball.
-- [ ] 5.2 Add the `api_docs_page` route (`GET /api-docs`, level `viewer`), the `api_docs.html` template, `bluebanquise-api-docs.js` (urls from the packs menu plus the federator, `validatorUrl: null`), and a menu entry. Verify with unit tests: 200 for a viewer, the page lists every configured pack, and no URL outside the origin appears in the page or the init script.
-- [ ] 5.3 Check in Chromium and Firefox against the real pack apps on one origin (as for the logout check). All four descriptions render. "Try it out" on `GET /api/hosts` works as operator, and `POST /api/drain` as viewer gets 403. Stopping one pack only marks that pack in error. No request leaves the origin (browser network log). Record the results in the federator README.
+- [x] 5.1 Vendor Swagger UI 5.36.0 from the npm tarball (`swagger-ui-bundle.js`, `swagger-ui.css`, `LICENSE`, `VERSION` with the tarball sha512) into `bluebanquise_federator/files/webui/static/swagger-ui/`, and document the update procedure in the federator README. Verify the recorded checksum matches the tarball.
+- [x] 5.2 Add the `api_docs_page` route (`GET /api-docs`, level `viewer`), the `api_docs.html` template, `bluebanquise-api-docs.js` (urls from the packs menu plus the federator, `validatorUrl: null`), and a menu entry. Verify with unit tests: 200 for a viewer, the page lists every configured pack, and no URL outside the origin appears in the page or the init script.
+- [x] 5.3 Check in Chromium and Firefox against the real pack apps on one origin (as for the logout check). All four descriptions render. "Try it out" on `GET /api/hosts` works as operator, and `POST /api/drain` as viewer gets 403. Stopping one pack only marks that pack in error. No request leaves the origin (browser network log). Record the results in the federator README.
 
 ## 6. CI
 
