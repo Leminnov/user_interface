@@ -87,6 +87,21 @@ validated response, so a description cannot outrun the tests.
 Requests that are expected to break the contract (the request schema is not validated) still get
 their responses validated, which is the point: error answers are part of the contract.
 
+As implemented, `load_pack()` sets each Flask app's `test_client_class`, so every existing test
+validates its answers without being changed. The client skips, for reasons found while
+implementing:
+- requests matching no Flask route (Flask's own 404 and 405 answers);
+- routes missing from the description (a test may add a fake one; the static check covers real
+  routes);
+- paths with `.` or `..` segments, which Apache resolves before proxying and `openapi-core`
+  resolves differently from Flask;
+- the Log out button's request, which is the same on every route.
+
+Non-JSON answers (the YAML description, the 401 page) are described without a `schema` (raw
+content in OpenAPI 3.1): `openapi-core` hands them over as bytes, which `type: string` refuses.
+The coverage check only runs on a whole-suite run (`args_source == TESTPATHS`, no `-k` or `-m`),
+so running a single file does not fail it.
+
 `openapi-core` needs Python 3.10 or later, so on Python 3.9 the fixture uses the plain client and
 the coverage check is skipped (`pytest.importorskip`). The 3.13 job enforces it. Alternative
 rejected: pinning an old `openapi-core` that supports 3.9. That means old 3.1 support, and two

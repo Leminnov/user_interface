@@ -20,8 +20,8 @@
 
 ## 4. Response validation
 
-- [ ] 4.1 Add the validating client fixture to `tests/conftest.py` (openapi-core, Python 3.10 and later; plain client on 3.9), used by every pack test, with a session-end check that every described operation got at least one validated response. Verify on Python 3.13 that a renamed response field in a scratch copy fails a test, and that removing all tests of one operation fails the coverage check.
-- [ ] 4.2 Run the full suite on Python 3.13. Fix descriptions (or bugs found in daemons, with a test) until it passes. Add tests for operations not yet exercised (federator `GET /api/hosts/{hostname}`, supervision events, notes, maintenance DELETE...) so the coverage check passes. Verify the full suite passes on 3.9 and 3.13.
+- [x] 4.1 Add the validating client fixture to `tests/conftest.py` (openapi-core, Python 3.10 and later; plain client on 3.9), used by every pack test, with a session-end check that every described operation got at least one validated response. Verify on Python 3.13 that a renamed response field in a scratch copy fails a test, and that removing all tests of one operation fails the coverage check.
+- [x] 4.2 Run the full suite on Python 3.13. Fix descriptions (or bugs found in daemons, with a test) until it passes. Add tests for operations not yet exercised (federator `GET /api/hosts/{hostname}`, supervision events, notes, maintenance DELETE...) so the coverage check passes. Verify the full suite passes on 3.9 and 3.13.
 
 ## 5. API explorer in the federator
 

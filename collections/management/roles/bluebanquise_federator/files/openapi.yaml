@@ -32,8 +32,8 @@ paths:
         '200':
           description: This document, as installed with the pack.
           content:
-            application/yaml:
-              schema: {type: string}
+            # Raw YAML text, no schema: OpenAPI 3.1 media type without schema
+            application/yaml: {}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404':
@@ -142,8 +142,8 @@ components:
       headers:
         WWW-Authenticate: {$ref: '#/components/headers/WWWAuthenticate'}
       content:
-        text/html:
-          schema: {type: string}
+        # A short text page, the same for every route
+        text/html: {}
     Forbidden:
       description: The user has not the level of the operation.
       content:
