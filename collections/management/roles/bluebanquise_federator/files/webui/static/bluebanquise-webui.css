@@ -519,6 +519,166 @@
   --bulma-danger-on-scheme-l: 76%;
 }
 
+/* ─── light styles ──────────────────────────────────────────────────────────────── */
+/* Chosen in the Display panel; bluebanquise-webui.js sets data-light-style on <html> only while the
+   page is light. The same variables as the dark styles: the palette's backgrounds (one saturation
+   for every level, as Bulma has), text and accent hues; the link lightness lowered where white text
+   sits on it (4.9:1), and the link text lightness on the page (4.7:1). Every text of the pages and
+   of the API explorer is measured at WCAG AA in each style. Adjusted from the originals:
+   Solarized's body text is its darker base01 tone (base00 is 4.1:1 on base3), and its background
+   saturation 60% (87% made the second background bright yellow). Palettes, MIT licensed, only
+   their color values are used: Catppuccin Latte, GitHub Primer light, Nord Snow Storm, Solarized
+   (github.com/altercation/solarized). */
+
+:root[data-light-style="catppuccin-latte"] {
+  --bulma-scheme-h: 220;
+  --bulma-scheme-s: 23%;
+  --bulma-scheme-main-l: 95%;
+  --bulma-scheme-main-bis-l: 92%;
+  --bulma-scheme-main-ter-l: 89%;
+  --bulma-background-l: 89%;
+  --bulma-border-weak-l: 86%;
+  --bulma-border-l: 79%;
+  --bulma-text-h: 234deg;
+  --bulma-text-s: 16%;
+  --bulma-text-l: 35%;
+  --bulma-text-strong-l: 25%;
+  --bulma-text-title-l: 20%;
+  --bulma-text-weak-l: 45%;
+  --bulma-link-h: 220deg;
+  --bulma-link-s: 91%;
+  --bulma-link-l: 52%;
+  --bulma-link-on-scheme-l: 49%;
+  --bulma-primary-h: 266deg;
+  --bulma-primary-s: 85%;
+  --bulma-info-h: 197deg;
+  --bulma-info-s: 97%;
+  --bulma-success-h: 109deg;
+  --bulma-success-s: 58%;
+  --bulma-warning-h: 35deg;
+  --bulma-warning-s: 77%;
+  --bulma-danger-h: 347deg;
+  --bulma-danger-s: 87%;
+}
+
+:root[data-light-style="github-light"] {
+  --bulma-scheme-h: 210;
+  --bulma-scheme-s: 29%;
+  --bulma-scheme-main-l: 100%;
+  --bulma-scheme-main-bis-l: 97%;
+  --bulma-scheme-main-ter-l: 95%;
+  --bulma-background-l: 95%;
+  --bulma-border-weak-l: 88%;
+  --bulma-border-l: 84%;
+  --bulma-text-h: 213deg;
+  --bulma-text-s: 13%;
+  --bulma-text-l: 20%;
+  --bulma-text-strong-l: 14%;
+  --bulma-text-title-l: 12%;
+  --bulma-text-weak-l: 44%;
+  --bulma-link-h: 212deg;
+  --bulma-link-s: 92%;
+  --bulma-link-l: 44%;
+  --bulma-link-on-scheme-l: 44%;
+  --bulma-primary-h: 212deg;
+  --bulma-primary-s: 92%;
+  --bulma-info-h: 212deg;
+  --bulma-info-s: 92%;
+  --bulma-success-h: 137deg;
+  --bulma-success-s: 66%;
+  --bulma-warning-h: 40deg;
+  --bulma-warning-s: 100%;
+  --bulma-danger-h: 356deg;
+  --bulma-danger-s: 71%;
+}
+
+:root[data-light-style="nord-light"] {
+  --bulma-scheme-h: 218;
+  --bulma-scheme-s: 27%;
+  --bulma-scheme-main-l: 94%;
+  --bulma-scheme-main-bis-l: 92%;
+  --bulma-scheme-main-ter-l: 90%;
+  --bulma-background-l: 88%;
+  --bulma-border-weak-l: 86%;
+  --bulma-border-l: 78%;
+  --bulma-text-h: 220deg;
+  --bulma-text-s: 16%;
+  --bulma-text-l: 24%;
+  --bulma-text-strong-l: 18%;
+  --bulma-text-title-l: 15%;
+  --bulma-text-weak-l: 42%;
+  --bulma-link-h: 213deg;
+  --bulma-link-s: 32%;
+  --bulma-link-l: 45%;
+  --bulma-link-on-scheme-l: 42%;
+  --bulma-primary-h: 213deg;
+  --bulma-primary-s: 32%;
+  --bulma-info-h: 193deg;
+  --bulma-info-s: 43%;
+  --bulma-success-h: 92deg;
+  --bulma-success-s: 28%;
+  --bulma-warning-h: 40deg;
+  --bulma-warning-s: 71%;
+  --bulma-danger-h: 354deg;
+  --bulma-danger-s: 42%;
+}
+
+:root[data-light-style="solarized-light"] {
+  --bulma-scheme-h: 44;
+  --bulma-scheme-s: 60%;
+  --bulma-scheme-main-l: 94%;
+  --bulma-scheme-main-bis-l: 88%;
+  --bulma-scheme-main-ter-l: 86%;
+  --bulma-background-l: 86%;
+  --bulma-border-weak-l: 84%;
+  --bulma-border-l: 75%;
+  --bulma-text-h: 194deg;
+  --bulma-text-s: 14%;
+  --bulma-text-l: 38%;
+  --bulma-text-strong-l: 22%;
+  --bulma-text-title-l: 15%;
+  --bulma-text-weak-l: 39%;
+  --bulma-link-h: 205deg;
+  --bulma-link-s: 69%;
+  --bulma-link-l: 40%;
+  --bulma-link-on-scheme-l: 38%;
+  --bulma-primary-h: 237deg;
+  --bulma-primary-s: 43%;
+  --bulma-info-h: 175deg;
+  --bulma-info-s: 59%;
+  --bulma-success-h: 68deg;
+  --bulma-success-s: 100%;
+  --bulma-warning-h: 45deg;
+  --bulma-warning-s: 100%;
+  --bulma-danger-h: 1deg;
+  --bulma-danger-s: 71%;
+}
+
+/* Light styles, measured fixes: the logo blue of the wordmark one shade darker on their tinted top
+   bars (3.2:1, large text); Swagger UI on a white sheet, as its light colors are made for white;
+   Solarized's menu items and tags in the body text's blue-grey (Bulma gives them the background's
+   hue and saturation, a brown at 3.2:1 on Solarized's cream), tag text darker (4.3:1 at 38%). */
+:root[data-light-style] .webui-brand-blue {
+  color: #0f85d4;
+}
+
+:root[data-light-style] #swagger-ui {
+  padding: 0 1rem 1rem;
+  border-radius: var(--bulma-radius-large);
+  background-color: #ffffff;
+}
+
+/* :where(): the specificity of Bulma's own .menu and .tag, so colored tags (.tag.is-success...)
+   keep their colors */
+:where(:root[data-light-style="solarized-light"]) .menu,
+:where(:root[data-light-style="solarized-light"]) .tag {
+  --bulma-menu-item-h: 194deg;
+  --bulma-menu-item-s: 14%;
+  --bulma-tag-h: 194deg;
+  --bulma-tag-s: 14%;
+  --bulma-tag-color-l: 32%;
+}
+
 /* The page column may shrink below the width of its content (a flex item does not by default):
    without this, a wide table or output pushes the whole page past the right edge of the screen. */
 .webui-page {

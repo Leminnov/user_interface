@@ -6,7 +6,7 @@
 
 ## 2. Styles
 
-- [ ] 2.1 `bluebanquise-webui.css`: one block per light style with credits. Verify with the page text script: zero texts under WCAG AA in each light style.
+- [x] 2.1 `bluebanquise-webui.css`: one block per light style with credits. Verify with the page text script: zero texts under WCAG AA in each light style.
 
 ## 3. Verification
 
