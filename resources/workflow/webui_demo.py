@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""
+webui_demo.py: a local demo of the BlueBanquise WebUI, to evaluate it in a browser. Never on a
+real cluster: the users and passwords below are public.
+
+It runs the four real pack daemons of collections/management (federator, supervision, slurm,
+operation) from this repository, on one address as Apache does on a management host, with demo
+data written to a folder: about ten hosts in various states (maintenance, SSH error, BMC error,
+drained and down nodes, events, console logs). No worker or probe daemon runs: jobs asked from the
+pages stay "running".
+
+Run from the root of the repository, with the packages of tests/requirements.txt:
+  python3 resources/workflow/webui_demo.py [--port 8180] [--bind 127.0.0.1] [--data <folder>]
+then open http://127.0.0.1:8180/ and log in with one of:
+  admin / admin-pw   (admin)
+  op    / op-pw      (operator: every page and action)
+  view  / view-pw    (viewer: cluster overview and API explorer only)
+Stop it with Ctrl+C. Without --data, the data goes to a temporary folder, removed at exit; with
+--data, the folder is kept, and its data is created again at each start.
+"""
+
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import shutil
+import signal
+import sys
+import tempfile
+import time
+
+# Never leave bytecode in the roles
+sys.dont_write_bytecode = True
+
+import yaml  # noqa: E402
+from waitress import serve  # noqa: E402
+from werkzeug.middleware.dispatcher import DispatcherMiddleware  # noqa: E402
+from werkzeug.security import generate_password_hash  # noqa: E402
+from werkzeug.utils import redirect  # noqa: E402
+
+ROLES = 'collections/management/roles'
+
+# (role, daemon, URL prefix under /webui/)
+PACKS = [
+    ('bluebanquise_federator', 'bluebanquise-federator', 'cluster'),
+    ('bluebanquise_supervision', 'bluebanquise-supervision-api', 'supervision'),
+    ('bluebanquise_slurm', 'bluebanquise-slurm-api', 'slurm'),
+    ('bluebanquise_operation', 'bluebanquise-operation-api', 'operation'),
+]
+MENU = [{'name': 'cluster', 'label': 'Cluster overview'}, {'name': 'supervision', 'label': 'Supervision'},
+        {'name': 'slurm', 'label': 'Slurm'}, {'name': 'operation', 'label': 'Operation'}]
+USERS = [('admin', 'admin'), ('op', 'operator'), ('view', 'viewer')]
+
+COMPUTE = ['c{:03d}'.format(number) for number in range(1, 9)]
+GPU = ['gpu01', 'gpu02']
+ALL = COMPUTE + GPU + ['login1', 'mgt1']
+GROUP = dict([(host, 'fn_compute') for host in COMPUTE] + [(host, 'fn_gpu') for host in GPU]
+             + [('login1', 'fn_login'), ('mgt1', 'fn_management')])
+
+
+# ─── loading the packs ──────────────────────────────────────────────────────────
+
+def load_pack(role, daemon):
+    """A pack daemon loaded as a module, with the lib folder of its role. Every role has its own
+    "common" module: the shared module names are forgotten around each load."""
+    lib = os.path.join(ROLES, role, 'files', 'lib')
+    for name in ('common', 'webui_auth', 'drift'):
+        sys.modules.pop(name, None)
+    sys.path.insert(0, os.path.abspath(lib))
+    try:
+        name = 'demo_' + daemon.replace('-', '_')
+        loader = importlib.machinery.SourceFileLoader(name, os.path.join(ROLES, role, 'files', daemon))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+        loader.exec_module(module)
+    finally:
+        sys.path.remove(os.path.abspath(lib))
+        for name in ('common', 'webui_auth', 'drift'):
+            sys.modules.pop(name, None)
+    return module
+
+
+# ─── demo data ──────────────────────────────────────────────────────────────────
+
+class Data:
+    def __init__(self, folder):
+        self.folder = folder
+        self.now = int(time.time())
+
+    def path(self, *parts):
+        full = os.path.join(self.folder, *parts)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        return full
+
+    def folder_path(self, *parts):
+        full = os.path.join(self.folder, *parts)
+        os.makedirs(full, exist_ok=True)
+        return full
+
+    def write(self, name, data):
+        with open(self.path(name), 'w') as f:
+            yaml.safe_dump(data, f, sort_keys=False)
+
+    def stamp(self, seconds_ago):
+        """Local time with UTC offset, as supervision writes it."""
+        moment = time.localtime(self.now - seconds_ago)
+        offset = time.strftime('%z', moment)
+        return time.strftime('%Y-%m-%dT%H:%M:%S', moment) + offset[:3] + ':' + offset[3:]
+
+
+def write_users(data):
+    data.write('webui/users.yml', {
+        'login': {'max_failures': 10, 'failure_window': 300},
+        'users': {name: {'password_hash': generate_password_hash(name + '-pw'), 'role': role} for name, role in USERS},
+    })
+    data.folder_path('webui', 'users.d')
+
+
+def federator_hosts():
+    hosts = {}
+    for index, host in enumerate(ALL, 1):
+        hosts[host] = {
+            'group': GROUP[host], 'groups': sorted([GROUP[host], 'os_el9', 'equipment_typeC']),
+            'network_interfaces': [{'interface': 'eno1', 'ip4': '10.10.3.{}'.format(index), 'network': 'net-admin'},
+                                   {'interface': 'ib0', 'ip4': '10.20.3.{}'.format(index), 'network': 'net-ib'}],
+        }
+    return hosts, {}
+
+
+def operation_data(data):
+    hosts = {host: {'group': GROUP[host], 'bmc': host + '-bmc', 'protocol': 'Redfish' if host in GPU else 'IPMI'}
+             for host in ALL if host != 'mgt1'}
+    power = {host: {'ok': True, 'detail': 'on', 'as_of': data.now - 40} for host in hosts if host != 'login1'}
+    power['c005'] = {'ok': True, 'detail': 'off', 'as_of': data.now - 40}
+    power['gpu02'] = {'ok': False, 'detail': 'could not get node power status (timeout)', 'as_of': data.now - 40}
+    data.write('operation/power.yml', power)
+    with open(data.path('operation', 'consoles', 'c001.log'), 'w') as f:
+        f.write('Rocky Linux 9.4 (Blue Onyx)\nKernel 5.14.0-427.el9.x86_64 on an x86_64\n\nc001 login: \n'
+                '[  OK  ] Started slurmd.service - Slurm node daemon.\n')
+    with open(data.path('operation', 'consoles', 'gpu01.log'), 'w') as f:
+        f.write('NVRM: loading NVIDIA UNIX x86_64 Kernel Module\ngpu01 login: \n')
+    job = '3f0b6c9e-8f53-4c1b-9d0e-2a7d2c6b1e11'
+    data.write('operation/jobs/{}.yml'.format(job), {
+        'job': job, 'action': 'power', 'parameter': 'reset', 'hosts': 'c[003-004]', 'by': 'op',
+        'state': 'success', 'message': 'Done on 2 hosts', 'started': data.now - 3600, 'ended': data.now - 3590,
+        'command': 'bluebanquise-power c[003-004] reset --json',
+        'results': {'c003': {'ok': True, 'detail': 'reset'}, 'c004': {'ok': True, 'detail': 'reset'}}})
+    return hosts, {
+        'jobs_path': data.folder_path('operation', 'jobs'), 'requests_path': data.folder_path('operation', 'requests'),
+        'power_file': data.path('operation', 'power.yml'), 'console_path': data.folder_path('operation', 'consoles'),
+        'status_interval': 60,
+    }
+
+
+def slurm_data(data):
+    states = {'c001': 'mixed', 'c002': 'allocated', 'c003': 'idle', 'c004': 'drained', 'c005': 'down*',
+              'c006': 'draining', 'c007': 'idle*', 'c008': 'allocated', 'gpu01': 'mixed', 'gpu02': 'idle'}
+    reasons = {'c004': ('[op] DIMM replacement', '2026-12-05T09:12:00'), 'c005': ('Not responding', '2026-12-05T08:40:00'),
+               'c006': ('[admin] kernel update', '2026-12-05T10:02:00'), 'c007': ('Not responding', '2026-12-05T10:20:00')}
+    nodes = {}
+    for host, state in states.items():
+        reason, when = reasons.get(host, ('', ''))
+        nodes[host] = {'state': state, 'reason': reason, 'reason_time': when,
+                       'partitions': ['all', 'gpu'] if host in GPU else ['all']}
+    data.write('slurm/state.yml', {'as_of': data.now - 20, 'error': None, 'nodes': nodes,
+                                   'cpus': {'allocated': 240, 'idle': 104, 'other': 128, 'total': 472},
+                                   'jobs': {'running': 17, 'pending': 5}})
+    return {host: {'group': GROUP[host]} for host in states}, {
+        'state_file': data.path('slurm', 'state.yml'), 'jobs_path': data.folder_path('slurm', 'jobs'),
+        'requests_path': data.folder_path('slurm', 'requests'), 'refresh_interval': 30,
+    }
+
+
+def probe_results(data, host, failed=(), ssh=True, ssh_error=None):
+    probes = {}
+    for name in ('check_bmc', 'ssh_check_fs_usage', 'ssh_check_services', 'ssh_check_dmesg_errors'):
+        bad = name in failed
+        probes[name] = {'args': None, 'exit_code': 2 if bad else 0, 'error': bad, 'duration': 1.4,
+                        'stdout': ('CRITICAL: ' if bad else 'OK: ') + name.replace('_', ' '), 'stderr': ''}
+    return {'host': host, 'started': data.stamp(300), 'finished': data.stamp(290), 'request_id': None,
+            'ssh': ssh, 'ssh_error': ssh_error, 'failed': list(failed), 'probes': probes}
+
+
+def supervision_data(data):
+    for host in ALL:
+        if host == 'login1':
+            continue  # never probed
+        if host == 'c007':
+            results = probe_results(data, host, ssh=False,
+                                    failed=('ssh', 'ssh_check_fs_usage', 'ssh_check_services', 'ssh_check_dmesg_errors'),
+                                    ssh_error='Host key verification failed. (host key changed: if the host was '
+                                              'reinstalled, run "bluebanquise-supervision forget-host-key c007")')
+            for name in ('ssh_check_fs_usage', 'ssh_check_services', 'ssh_check_dmesg_errors'):
+                results['probes'][name].update(exit_code=None, stdout='', stderr='Skipped: SSH connection to the host failed')
+        elif host == 'gpu02':
+            results = probe_results(data, host, failed=('check_bmc',))
+            results['probes']['check_bmc']['stdout'] = ('CRITICAL: 1 issue(s) found on BMC gpu02-bmc\n'
+                                                        '  - Could not read Systems collection: timeout')
+        else:
+            results = probe_results(data, host)
+        data.write('supervision/hosts/{}/probes.yml'.format(host), results)
+    data.write('supervision/hosts/c007/events.yml', [
+        {'number': 1, 'kind': 'Error', 'time': data.stamp(290),
+         'message': 'Failed: ssh, ssh_check_fs_usage, ssh_check_services, ssh_check_dmesg_errors'}])
+    data.write('supervision/hosts/gpu02/events.yml', [
+        {'number': 1, 'kind': 'Error', 'time': data.stamp(7200), 'message': 'Failed: check_bmc'},
+        {'number': 2, 'kind': 'Action', 'time': data.stamp(7190), 'message': 'on_fail exited with code 0: gpu02 drained'},
+        {'number': 3, 'kind': 'Note', 'time': data.stamp(3600), 'by': 'op', 'message': 'BMC firmware update planned'}])
+    data.write('supervision/hosts/c004/maintenance.yml',
+               {'active': True, 'since': data.stamp(5400), 'by': 'op', 'reason': 'DIMM replacement'})
+    data.write('supervision/hosts/c004/events.yml', [
+        {'number': 1, 'kind': 'MaintenanceStart', 'time': data.stamp(5400), 'by': 'op', 'message': 'DIMM replacement'}])
+    return {host: {'group': GROUP[host]} for host in ALL}, {
+        'hosts_data_path': data.folder_path('supervision', 'hosts'), 'jobs_path': data.folder_path('supervision', 'jobs'),
+        'requests_path': data.folder_path('supervision', 'requests'), 'loop_interval': 1800,
+    }
+
+
+# ─── the demo application ───────────────────────────────────────────────────────
+
+def build_app(folder):
+    """Write the demo data in folder, and return one WSGI application serving every pack under
+    /webui/<pack>/ (/ and /webui/ open the cluster overview, as the federator Apache snippet does)."""
+    data = Data(folder)
+    write_users(data)
+    pack_data = {
+        'bluebanquise_federator': federator_hosts(),
+        'bluebanquise_operation': operation_data(data),
+        'bluebanquise_slurm': slurm_data(data),
+        'bluebanquise_supervision': supervision_data(data),
+    }
+    apps = {}
+    for role, daemon, prefix in PACKS:
+        module = load_pack(role, daemon)
+        module.webui_auth.USERS_FILE = data.path('webui', 'users.yml')
+        module.webui_auth.USERS_FOLDER = data.folder_path('webui', 'users.d')
+        module.webui_auth.pack = prefix
+        hosts, settings = pack_data[role]
+        files = os.path.abspath(os.path.join(ROLES, role, 'files'))
+        module.settings = dict({'version': 'demo', 'webui_packs': MENU, 'webui_path': os.path.join(files, 'webui'),
+                                'openapi_file': os.path.join(files, 'openapi.yaml')}, **settings)
+        module.hosts = hosts
+        module.app.template_folder = os.path.join(files, 'webui', 'templates')
+        apps['/webui/' + prefix] = module.app
+
+    def root(environ, start_response):
+        if environ.get('PATH_INFO', '/') in ('/', '/webui', '/webui/'):
+            return redirect('/webui/cluster/')(environ, start_response)
+        start_response('404 Not Found', [('Content-Type', 'text/plain')])
+        return [b'Not found: the WebUI is under /webui/\n']
+
+    return DispatcherMiddleware(root, apps)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Local demo of the BlueBanquise WebUI packs, with demo data')
+    parser.add_argument('--port', type=int, default=8180, help='Port (default 8180)')
+    parser.add_argument('--bind', default='127.0.0.1', help='Address to listen on (default 127.0.0.1)')
+    parser.add_argument('--data', default=None, help='Folder for the demo data (default: a temporary folder, removed at exit)')
+    args = parser.parse_args()
+
+    if not os.path.isdir(ROLES):
+        print('Error: run this script from the root of the repository (no {} folder here)'.format(ROLES))
+        sys.exit(1)
+    if args.bind not in ('127.0.0.1', 'localhost', '::1'):
+        print('Warning: listening on {}: the demo users and passwords are public, keep it off shared networks'.format(args.bind))
+    # kill (SIGTERM) stops the demo as Ctrl+C does: the temporary data is removed
+    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
+    folder = args.data or tempfile.mkdtemp(prefix='bluebanquise-webui-demo-')
+    if args.data:
+        os.makedirs(folder, exist_ok=True)
+    try:
+        app = build_app(folder)
+        print('BlueBanquise WebUI demo: http://{}:{}/'.format('127.0.0.1' if args.bind == '127.0.0.1' else args.bind, args.port))
+        print('Users: ' + ', '.join('{} / {}-pw ({})'.format(name, name, role) for name, role in USERS))
+        print('Data: {}{}'.format(folder, '' if args.data else ' (removed at exit)'))
+        print('Stop with Ctrl+C')
+        sys.stdout.flush()
+        serve(app, host=args.bind, port=args.port, threads=8)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if not args.data:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == '__main__':
+    main()

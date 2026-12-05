@@ -31,7 +31,7 @@ Each pack README describes its variables, files, API and security model.
 | Path | Content |
 |------|---------|
 | `collections/management/` | The `bluebanquise.management` collection: roles, `galaxy.yml`, `meta/runtime.yml`, [changelog](collections/management/CHANGELOG.md) |
-| `resources/workflow/` | Development tools: the duplicated WebUI files check, a fake pack to test the federator |
+| `resources/workflow/` | Development tools: the duplicated WebUI files check, the OpenAPI contract check, a fake pack to test the federator, the local demo |
 | `tests/` | Unit tests of the pack daemons (pytest), with no root, network, Slurm or BMC needed |
 | `.github/workflows/ci.yml` | CI: lint, duplicated files check, unit tests |
 | `openspec/` | Planned and archived changes ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
@@ -55,6 +55,18 @@ ansible-galaxy collection install 'community.general:>=9.0.0,<10.0.0'
 
 Apply the `bluebanquise.infrastructure.http_server` role on the host first, then the packs, as
 described in each pack README.
+
+## Try it locally
+
+Run the WebUI packs on your machine, with demo data, and open http://127.0.0.1:8180/ (users
+`admin`, `op` and `view`, password `<user>-pw`):
+
+```
+pip install -r tests/requirements.txt
+python3 resources/workflow/webui_demo.py
+```
+
+See [Local demo](collections/management/README.md#local-demo).
 
 ## Development
 
