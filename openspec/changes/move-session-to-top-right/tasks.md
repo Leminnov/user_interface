@@ -20,7 +20,7 @@ after each group.
 
 ## 4. Documentation
 
-- [ ] 4.1 Update `collections/management/README.md` (Log out "in the left menu" becomes "in the top right corner") and the supervision README (moon/sun button "left menu"), then grep the READMEs for other mentions of these controls in the left menu. Verify no stale mention remains.
+- [x] 4.1 Update `collections/management/README.md` (Log out "in the left menu" becomes "in the top right corner") and the supervision README (moon/sun button "left menu"), then grep the READMEs for other mentions of these controls in the left menu. Verify no stale mention remains.
 
 ## Workflow follow-up
 

@@ -46,7 +46,7 @@ Each failure is logged with its address. When an address gets throttled, one war
 user names it tried. Many users behind one address (NAT, jump host) share its count: raise the
 limits if needed.
 
-**Log out.** The Log out button, in the left menu, makes the browser forget the WebUI password of
+**Log out.** The Log out button, in the top right corner, makes the browser forget the WebUI password of
 every pack at once (they share the address and realm). The next page asks for a user and password
 again. Tested with Chromium 158 and Firefox 161. If the login window does not show up, close the
 browser. The user name `logout` is reserved for this.

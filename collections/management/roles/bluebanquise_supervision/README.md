@@ -358,8 +358,9 @@ All pages are under `http://<management host>/webui/supervision/`, with the pack
   status) or as a **list** (one row per host with its status). Colors: green ok, red error, blue
   maintenance, grey never probed. Filters show only hosts in error and/or in maintenance. Click a
   host to open its page.
-* The moon/sun button (left menu) switches between dark and light mode. By default, the WebUI
-  follows the system theme. The chosen mode and view are remembered by the browser.
+* The moon/sun button (top right corner, next to the user name and Log out) switches between dark
+  and light mode. By default, the WebUI follows the system theme. The chosen mode and view are
+  remembered by the browser.
 * `/webui/supervision/hosts/<host>`: host page, with its state, last probe results, drift findings, events log, and
   buttons to probe now, acknowledge, start or stop maintenance, and add a note.
 
