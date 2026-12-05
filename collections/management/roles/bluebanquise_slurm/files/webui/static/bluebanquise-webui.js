@@ -711,6 +711,7 @@ function splitFacts(text) {
 }
 
 function showFacts(container, text, plain) {
+  container.classList.remove('is-tiles');
   if (!text) {
     container.replaceChildren();
   } else if (plain) {
@@ -720,6 +721,36 @@ function showFacts(container, text, plain) {
       return element('span', 'tag', fact);
     }));
   }
+}
+
+
+// The facts a pack gives as data (summary cluster.facts) as tiles: the number large, its label
+// under it, a mark in its state color (none for a neutral fact), a fill bar for a share, the
+// number dimmed when zero. Text only through textContent.
+function factTile(fact) {
+  const tile = element('div', 'webui-fact');
+  tile.dataset.state = fact.state || 'neutral';
+  const share = typeof fact.total === 'number' && fact.total > 0;
+  tile.appendChild(element('span', 'webui-fact-value', share ? fact.value + ' / ' + fact.total : String(fact.value)));
+  tile.appendChild(element('span', 'webui-fact-label', fact.label));
+  if (fact.value === 0) {
+    tile.classList.add('is-zero');
+  }
+  if (share) {
+    tile.classList.add('has-share');
+    const bar = element('span', 'webui-fact-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = element('span');
+    fill.style.width = Math.min(100, Math.round(fact.value * 100 / fact.total)) + '%';
+    bar.appendChild(fill);
+    tile.appendChild(bar);
+  }
+  return tile;
+}
+
+function showFactTiles(container, facts) {
+  container.classList.add('is-tiles');
+  container.replaceChildren(...facts.map(factTile));
 }
 
 

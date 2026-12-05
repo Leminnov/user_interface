@@ -91,7 +91,12 @@ function renderPackTile(name, result) {
     card.dataset.state = summary.cluster.state;
     state.textContent = summary.cluster.state;
   }
-  showFacts(text, summary.cluster.text);
+  // The facts as tiles when the pack gives them as data, else its text as chips (older packs)
+  if (Array.isArray(summary.cluster.facts) && summary.cluster.facts.length > 0) {
+    showFactTiles(text, summary.cluster.facts);
+  } else {
+    showFacts(text, summary.cluster.text);
+  }
   age.textContent = 'Data from ' + ageText(summary.as_of);
 }
 

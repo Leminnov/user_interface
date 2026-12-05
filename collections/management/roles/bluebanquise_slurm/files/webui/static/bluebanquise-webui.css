@@ -886,6 +886,80 @@ a.tile-host:focus-visible {
   white-space: normal;
 }
 
+/* Facts given as data: one tile per number, its label under it, a mark in its state color on the
+   left (none for a neutral fact), a fill bar for a share (two columns wide), a dimmed zero */
+.webui-facts.is-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: 0.5rem;
+}
+
+.webui-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--bulma-border-weak);
+  border-left: 3px solid var(--bulma-border);
+  border-radius: var(--bulma-radius);
+}
+
+.webui-fact[data-state="ok"] {
+  border-left-color: var(--webui-state-ok);
+}
+
+.webui-fact[data-state="error"] {
+  border-left-color: var(--webui-state-error);
+}
+
+.webui-fact[data-state="maintenance"] {
+  border-left-color: var(--webui-state-maintenance);
+}
+
+.webui-fact[data-state="unknown"] {
+  border-left-color: var(--webui-state-unknown);
+}
+
+.webui-fact-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--bulma-text-strong);
+  white-space: nowrap;
+}
+
+.webui-fact.is-zero .webui-fact-value {
+  color: var(--bulma-text-weak);
+  font-weight: 600;
+}
+
+.webui-fact-label {
+  font-size: 0.75rem;
+  color: var(--bulma-text-weak);
+  overflow-wrap: anywhere;
+}
+
+.webui-fact.has-share {
+  grid-column: span 2;
+}
+
+.webui-fact-bar {
+  display: block;
+  height: 0.35rem;
+  margin-top: 0.3rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--bulma-border-weak);
+}
+
+.webui-fact-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--bulma-link);
+}
+
 .webui-pack-card-age {
   margin-top: auto;
   font-size: 0.75rem;
