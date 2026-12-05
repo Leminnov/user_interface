@@ -148,6 +148,18 @@
   loop_control:
     label: "{{ item['name'] | default('?') }}"
 
+# Other clusters' WebUI addresses allowed to read the summaries: exact origins, no wildcard, no path
+- name: "assert <|> Check the origins allowed to read the summaries"
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$')
+    fail_msg: >-
+      bluebanquise_webui_allowed_origins: {{ item }} is not scheme://host[:port], for example
+      https://mgmt2.example.com
+    quiet: true
+  loop: "{{ bluebanquise_webui_allowed_origins | default([]) }}"
+
 - name: "assert <|> Check WebUI users names are unique"
   ansible.builtin.assert:
     that:

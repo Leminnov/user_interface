@@ -38,6 +38,15 @@ Logout
   no user. The next page sends them: any other request with the user "logout" gets 401 and the
   login window. Neither counts as a failed login.
 
+Cross-origin reads (several clusters on one overview, bluebanquise_webui_allowed_origins)
+  Packs answer to their own address only, except for the origins (scheme://host[:port]) the
+  administrator lists: these may read the routes of CROSS_ORIGIN_ROUTES (read-only summaries),
+  with the user's own login and level here. Only GET; never a write (a JSON write needs a
+  preflight, never granted). Such a read without login gets 401 without the login challenge, so
+  the browser opens no login window on the other cluster's page, unless the read asks for one
+  with ?login=1 (the Connect button of the cluster's card). Browsers send a login they keep for
+  this address only after a challenge.
+
 Levels, each one can do everything the previous one can:
   viewer    cluster overview, and the summary of every pack
   operator  everything about hosts: pack pages, actions
@@ -58,11 +67,15 @@ In a pack:
   def check_user():
       return webui_auth.check_request(ROUTE_LEVELS)
 
+  @app.after_request
+  def cross_origin(response):
+      return webui_auth.cross_origin(response)
+
   # In a write route, once the action is done ('ok') or refused by the pack ('failed'):
   webui_auth.audit('maintenance.start', hostname, 'ok', message)
 
-  # In main(), before serving:
-  webui_auth.start('supervision')
+  # In main(), before serving (allowed_origins: bluebanquise_webui_allowed_origins):
+  webui_auth.start('supervision', settings.get('allowed_origins'))
 
   # The logged in user, in any route: g.user['name'], g.user['role']
 
@@ -77,6 +90,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 import threading
 import time
@@ -122,20 +136,43 @@ LOGIN_DEFAULTS = {'max_failures': 10, 'failure_window': 300}
 # not make the daemon use more and more memory
 MAX_TRACKED_ADDRESSES = 10000
 
+# Cross-origin reads: the only routes (function names) another listed origin may read, and the
+# origins listed (set by start(), from bluebanquise_webui_allowed_origins)
+CROSS_ORIGIN_ROUTES = ('get_summary', 'get_packs')
+ORIGIN_FORMAT = re.compile(r'^https?://[a-z0-9.-]+(:[0-9]+)?$')
+allowed_origins = frozenset()
+
 # Failed logins: {address: deque of (time, user name)}, oldest address first. Guarded by
 # failures_lock: waitress serves requests from several threads.
 failures = collections.OrderedDict()
 failures_lock = threading.Lock()
 
 
-def start(pack_name):
-    """Called once by the pack, in main(), before serving."""
-    global pack
+def start(pack_name, origins=None):
+    """Called once by the pack, in main(), before serving. origins: the addresses allowed to read
+    the cross-origin routes (bluebanquise_webui_allowed_origins)."""
+    global pack, allowed_origins
     pack = pack_name
+    allowed_origins = read_origins(origins)
+    if allowed_origins:
+        logging.info('Cross-origin reads allowed from: %s', ', '.join(sorted(allowed_origins)))
     users = load_users()
     logging.info('%d WebUI user(s) in %s and %s', len(users), USERS_FILE, USERS_FOLDER)
     if len(users) == 0:
         logging.warning('No WebUI user: nobody can log in (see bluebanquise_webui_users)')
+
+
+def read_origins(origins):
+    """The valid origins of a list (scheme://host[:port], no path), lowercase, without a final
+    /. A wrong entry is left out, with an error in the journal: it must never widen the access."""
+    valid = set()
+    for origin in origins or []:
+        text = str(origin).strip().lower().rstrip('/')
+        if ORIGIN_FORMAT.match(text):
+            valid.add(text)
+        else:
+            logging.error('Allowed origin %r is not scheme://host[:port]: ignored', origin)
+    return frozenset(valid)
 
 
 # ─── users ──────────────────────────────────────────────────────────────────────
@@ -322,8 +359,29 @@ def allowed(user, level, host=None):
 # ─── checks of every request ────────────────────────────────────────────────────
 
 def login_required():
-    """Answer asking for a user and password: the browser shows its login window."""
+    """Answer asking for a user and password: the browser shows its login window. A cross-origin
+    read gets no challenge unless it asks for it (?login=1): no login window unasked."""
+    if cross_origin_read() and request.args.get('login') != '1':
+        return Response('Authentication required\n', 401)
     return Response('Authentication required\n', 401, {'WWW-Authenticate': 'Basic realm="' + REALM + '"'})
+
+
+def cross_origin_read():
+    """True for a read another listed origin may make: GET, a route of CROSS_ORIGIN_ROUTES."""
+    return (request.method == 'GET' and request.endpoint in CROSS_ORIGIN_ROUTES
+            and request.headers.get('Origin') in allowed_origins)
+
+
+def cross_origin(response):
+    """Run after every request of the pack (after_request): the permission headers of a
+    cross-origin read, on every answer of it (a 401 included, so the page can tell "not
+    connected"). The cross-origin routes vary by Origin as soon as one origin is listed."""
+    if allowed_origins and request.endpoint in CROSS_ORIGIN_ROUTES:
+        response.vary.add('Origin')
+    if cross_origin_read():
+        response.headers['Access-Control-Allow-Origin'] = request.headers['Origin']
+        response.headers['Access-Control-Allow-Credentials'] = 'true'
+    return response
 
 
 def refuse(code, message):

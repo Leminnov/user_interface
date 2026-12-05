@@ -199,6 +199,12 @@ def check_user():
     return webui_auth.check_request(ROUTE_LEVELS)
 
 
+@app.after_request
+def cross_origin(response):
+    """Permission headers of the cross-origin reads (bluebanquise_webui_allowed_origins)"""
+    return webui_auth.cross_origin(response)
+
+
 # ─── REST API ───────────────────────────────────────────────────────────────────
 
 @app.route('/api/summary', methods=['GET'])
@@ -425,7 +431,7 @@ def main():
     app.template_folder = os.path.join(settings['webui_path'], 'templates')
 
     logging.info('bluebanquise-slurm-api starting')
-    webui_auth.start('slurm')
+    webui_auth.start('slurm', settings.get('allowed_origins'))
     logging.info('Listening on %s:%d, under %s', settings['api_bind'], settings['api_port'], settings['url_prefix'])
     serve(app, host=settings['api_bind'], port=settings['api_port'], url_prefix=settings['url_prefix'])
 

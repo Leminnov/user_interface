@@ -1,0 +1,103 @@
+"""Cross-origin reads (specs/webui-multi-cluster): only the listed origins, only the read-only
+summary routes, with the user's own login; the 401 of such a read has no login challenge unless
+the read asks for it (?login=1), so the browser opens no login window unasked. Writes, preflights
+and other routes never get a permission."""
+
+import pytest
+from werkzeug.test import Client
+
+from conftest import basic, load_pack
+
+LISTED = 'https://mgmt2.example.com'
+
+
+@pytest.fixture
+def pack(tmp_path):
+    module = load_pack('bluebanquise_slurm', 'bluebanquise-slurm-api')
+    for folder in ('jobs', 'requests'):
+        (tmp_path / folder).mkdir()
+    module.settings = {'state_file': str(tmp_path / 'state.yml'), 'jobs_path': str(tmp_path / 'jobs'),
+                       'requests_path': str(tmp_path / 'requests'), 'refresh_interval': 30, 'version': 'test'}
+    module.hosts = {}
+    module.webui_auth.pack = 'slurm'
+    module.webui_auth.allowed_origins = module.webui_auth.read_origins([LISTED])
+    yield module
+    module.webui_auth.allowed_origins = frozenset()
+
+
+@pytest.fixture
+def client(pack, webui_users):
+    webui_users(pack.webui_auth, {'view': 'viewer', 'op': 'operator'})
+    return pack.app.test_client()
+
+
+def granted(response, origin=LISTED):
+    return (response.headers.get('Access-Control-Allow-Origin') == origin
+            and response.headers.get('Access-Control-Allow-Credentials') == 'true')
+
+
+def test_listed_origin_reads_the_summary(client):
+    response = client.get('/api/summary', headers=dict(basic('view'), Origin=LISTED))
+    assert response.status_code == 200 and response.get_json()['pack'] == 'slurm'
+    assert granted(response) and 'Origin' in response.headers['Vary']
+
+
+def test_listed_origin_without_login_gets_no_challenge(client):
+    response = client.get('/api/summary', headers={'Origin': LISTED})
+    assert response.status_code == 401 and granted(response)
+    assert 'WWW-Authenticate' not in response.headers
+
+
+def test_connect_asks_for_a_login(client):
+    response = client.get('/api/summary?login=1', headers={'Origin': LISTED})
+    assert response.status_code == 401 and granted(response)
+    assert response.headers['WWW-Authenticate'] == 'Basic realm="BlueBanquise"'
+
+
+def test_wrong_password_from_listed_origin_gets_no_challenge(client):
+    response = client.get('/api/summary', headers=dict(basic('view', 'wrong'), Origin=LISTED))
+    assert response.status_code == 401 and granted(response) and 'WWW-Authenticate' not in response.headers
+
+
+@pytest.mark.parametrize('origin', ['https://evil.example.com', 'null', 'https://mgmt2.example.com.evil.net', 'http://mgmt2.example.com'])
+def test_unlisted_origin(client, origin):
+    response = client.get('/api/summary', headers=dict(basic('view'), Origin=origin))
+    assert 'Access-Control-Allow-Origin' not in response.headers
+    # Without login: the usual challenge, as for any request of this pack
+    assert client.get('/api/summary', headers={'Origin': origin}).headers['WWW-Authenticate'] == 'Basic realm="BlueBanquise"'
+
+
+def test_other_routes_are_not_shared(client):
+    response = client.get('/api/hosts', headers=dict(basic('op'), Origin=LISTED))
+    assert 'Access-Control-Allow-Origin' not in response.headers
+    response = client.get('/api/hosts', headers={'Origin': LISTED})
+    assert response.status_code == 401 and response.headers['WWW-Authenticate'] == 'Basic realm="BlueBanquise"'
+
+
+def test_writes_are_never_shared(client):
+    response = client.post('/api/drain', json={'hosts': 'c001', 'reason': 'test'}, headers=dict(basic('op'), Origin=LISTED))
+    assert 'Access-Control-Allow-Origin' not in response.headers
+
+
+def test_preflight_is_never_granted(client, pack):
+    # OPTIONS is not an operation of the packs (not in their OpenAPI descriptions): plain client
+    client = Client(pack.app)
+    response = client.options('/api/summary', headers={
+        'Origin': LISTED, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'content-type'})
+    assert 'Access-Control-Allow-Origin' not in response.headers
+    response = client.options('/api/drain', headers={'Origin': LISTED, 'Access-Control-Request-Method': 'POST'})
+    assert 'Access-Control-Allow-Origin' not in response.headers
+
+
+def test_nothing_listed_changes_nothing(client, pack):
+    pack.webui_auth.allowed_origins = frozenset()
+    response = client.get('/api/summary', headers=dict(basic('view'), Origin=LISTED))
+    assert 'Access-Control-Allow-Origin' not in response.headers and 'Vary' not in response.headers
+    assert client.get('/api/summary', headers={'Origin': LISTED}).headers['WWW-Authenticate'] == 'Basic realm="BlueBanquise"'
+
+
+def test_read_origins(pack):
+    origins = pack.webui_auth.read_origins(['HTTPS://Mgmt2.Example.com/', 'http://10.0.0.2:8080', '*', 'null',
+                                            'https://a.example.com/webui/', 'mgmt3.example.com', ''])
+    assert origins == frozenset({'https://mgmt2.example.com', 'http://10.0.0.2:8080'})
+    assert pack.webui_auth.read_origins(None) == frozenset()
