@@ -184,7 +184,7 @@ async function loadHosts() {
       }
       const tile = element('a', classes);
       tile.href = 'hosts/' + encodeURIComponent(host.host);
-      tile.title = host.host + ': ' + host.text;
+      labelTile(tile, host.host + ': ' + host.text);
       tile.addEventListener('click', function (event) {
         clickHost(event, host.host);
       });

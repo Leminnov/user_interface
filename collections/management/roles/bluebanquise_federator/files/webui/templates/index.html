@@ -9,10 +9,10 @@
      the pack (GET ../<pack>/api/summary) -->
 <div class="columns is-multiline">
   {% for tile in tiles %}
-  <div class="column is-one-quarter">
-    <div class="box" data-pack="{{ tile.name }}" data-label="{{ tile.label }}">
+  <div class="column is-one-third-desktop is-half-tablet">
+    <div class="box webui-pack-card" id="pack-{{ tile.name }}-card" data-state="unknown" data-pack="{{ tile.name }}" data-label="{{ tile.label }}">
       <p class="has-text-weight-bold mb-2"><a href="../{{ tile.name }}/">{{ tile.label }}</a></p>
-      <p><span class="tile-host state-unknown" id="pack-{{ tile.name }}-color"></span> <span id="pack-{{ tile.name }}-state">loading</span></p>
+      <p class="has-text-weight-semibold" id="pack-{{ tile.name }}-state">loading</p>
       <p class="mt-2" id="pack-{{ tile.name }}-text"></p>
       <p class="is-size-7 has-text-grey mt-2" id="pack-{{ tile.name }}-age"></p>
     </div>
@@ -69,13 +69,13 @@ function hostState(states) {
 
 // One pack tile: state, text and age of the summary of the pack
 function renderPackTile(name, result) {
-  const color = document.getElementById('pack-' + name + '-color');
+  const card = document.getElementById('pack-' + name + '-card');
   const state = document.getElementById('pack-' + name + '-state');
   const text = document.getElementById('pack-' + name + '-text');
   const age = document.getElementById('pack-' + name + '-age');
 
   if (!result.ok) {
-    color.className = 'tile-host state-unknown';
+    card.dataset.state = 'unknown';
     state.textContent = 'unavailable';
     text.textContent = result.error;
     age.textContent = '';
@@ -83,10 +83,10 @@ function renderPackTile(name, result) {
   }
   const summary = result.data;
   if (isStale(summary.as_of, summary.refresh)) {
-    color.className = 'tile-host state-unknown';
+    card.dataset.state = 'unknown';
     state.textContent = 'old data (was ' + summary.cluster.state + ')';
   } else {
-    color.className = 'tile-host state-' + summary.cluster.state;
+    card.dataset.state = summary.cluster.state;
     state.textContent = summary.cluster.state;
   }
   text.textContent = summary.cluster.text;
@@ -120,7 +120,7 @@ function renderMap(hosts, hostStates, hostTexts) {
         tile = element('a', 'tile-host state-' + hostState(hostStates[hostname]));
         tile.href = 'hosts/' + encodeURIComponent(hostname);
       }
-      tile.title = hostname + '\n' + texts.join('\n');
+      labelTile(tile, hostname + '\n' + texts.join('\n'));
       box.appendChild(tile);
     }
     container.appendChild(box);

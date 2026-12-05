@@ -28,9 +28,11 @@ class Page(HTMLParser):
         self.stack = []
         self.ids = {}
         self.texts = []
+        self.elements = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        self.elements.append((tag, attrs, list(self.stack)))
         if attrs.get('id'):
             self.ids.setdefault(attrs['id'], []).append(list(self.stack) + [(tag, attrs.get('class', ''))])
         if tag not in VOID:
@@ -101,8 +103,23 @@ def test_menu_keeps_packs_and_version(demo, path):
     for label in ('Packs', 'Cluster overview', 'Supervision', 'Slurm', 'Operation'):
         assert label in menu_texts, label
     assert any(text.endswith(' demo') for text in menu_texts)
-    brand = [(text, chain) for text, chain in page.texts if text == 'BlueBanquise']
-    assert len(brand) == 1 and inside(brand[0][1], 'header', 'webui-topbar')
+    brand = [(text, chain) for text, chain in page.texts if inside(chain, 'span', 'webui-brand-text')]
+    assert ''.join(text for text, chain in brand) == 'BlueBanquise'
+    assert all(inside(chain, 'header', 'webui-topbar') for text, chain in brand)
+
+
+@pytest.mark.parametrize('path', PAGES)
+def test_logo_and_favicon(demo, path):
+    """specs/webui-branding: the iceberg before the wordmark, hidden from screen readers (the text
+    is the name), and a favicon that needs no request"""
+    page = parse(demo, path)
+    logos = [(attrs, chain) for tag, attrs, chain in page.elements if tag == 'svg' and 'webui-logo' in attrs.get('class', '').split()]
+    assert len(logos) == 1
+    attrs, chain = logos[0]
+    assert attrs.get('aria-hidden') == 'true' and inside(chain, 'p', 'webui-brand') and inside(chain, 'header', 'webui-topbar')
+    icons = [attrs for tag, attrs, chain in page.elements if tag == 'link' and attrs.get('rel') == 'icon']
+    assert len(icons) == 1 and icons[0]['href'].startswith('data:image/svg+xml,')
+    assert 'prefers-color-scheme' in icons[0]['href'] and len(icons[0]['href']) < 4096
 
 
 def test_viewer_sees_the_top_bar_on_the_explorer(demo):

@@ -61,7 +61,10 @@ def test_explorer_in_the_menu(federator):
 def test_page_loads_nothing_from_outside(federator):
     html = page(federator)
     for attribute in re.findall(r'(?:src|href)="([^"]*)"', html):
-        assert not re.match(r'^[a-z]+:', attribute) and not attribute.startswith('//'), attribute
+        # data: URIs are inside the page (the favicon): they load nothing
+        if attribute.startswith('data:image/'):
+            continue
+        assert not re.match(r'^[a-z]+:', attribute) and not attribute.startswith('//'), attribute[:80]
 
 
 def test_init_script_sends_nothing_outside():

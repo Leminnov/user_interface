@@ -9,10 +9,10 @@
      (GET ../<pack>/api/hosts/<host>/summary). A click opens the page of the host in that pack. -->
 <div class="columns is-multiline">
   {% for tile in tiles %}
-  <div class="column is-one-quarter">
-    <div class="box" data-pack="{{ tile.name }}" data-label="{{ tile.label }}">
+  <div class="column is-one-third-desktop is-half-tablet">
+    <div class="box webui-pack-card" id="pack-{{ tile.name }}-card" data-state="unknown" data-pack="{{ tile.name }}" data-label="{{ tile.label }}">
       <p class="has-text-weight-bold mb-2"><a id="pack-{{ tile.name }}-link" href="../{{ tile.name }}/">{{ tile.label }}</a></p>
-      <p><span class="tile-host state-unknown" id="pack-{{ tile.name }}-color"></span> <span id="pack-{{ tile.name }}-state">loading</span></p>
+      <p class="has-text-weight-semibold" id="pack-{{ tile.name }}-state">loading</p>
       <p class="mt-2" id="pack-{{ tile.name }}-text"></p>
       <p class="is-size-7 has-text-grey mt-2" id="pack-{{ tile.name }}-age"></p>
     </div>
@@ -48,14 +48,14 @@ const REFRESH_SECONDS = 30;
 // One pack tile: state, text and age given by the pack for this host
 function renderPackTile(name, result) {
   const link = document.getElementById('pack-' + name + '-link');
-  const color = document.getElementById('pack-' + name + '-color');
+  const card = document.getElementById('pack-' + name + '-card');
   const state = document.getElementById('pack-' + name + '-state');
   const text = document.getElementById('pack-' + name + '-text');
   const age = document.getElementById('pack-' + name + '-age');
 
   link.href = '../' + name + '/';
   age.textContent = '';
-  color.className = 'tile-host state-unknown';
+  card.dataset.state = 'unknown';
   if (!result.ok && result.status === 404 && result.answeredByPack) {
     // The pack works, but has nothing to say about this host (a 404 from Apache instead means
     // that the pack is not installed)
@@ -74,7 +74,7 @@ function renderPackTile(name, result) {
   if (isStale(summary.as_of, summary.refresh)) {
     state.textContent = 'old data (was ' + summary.state + ')';
   } else {
-    color.className = 'tile-host state-' + summary.state;
+    card.dataset.state = summary.state;
     state.textContent = summary.state;
   }
   text.textContent = summary.text;

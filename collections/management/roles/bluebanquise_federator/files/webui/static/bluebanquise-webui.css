@@ -35,9 +35,45 @@
 .webui-brand {
   flex: 0 1 auto;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+/* The iceberg keeps its size: only the text is cut */
+.webui-logo {
+  flex: 0 0 auto;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.webui-brand-text {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Official wordmark colors: "Blue" the logo blue in both themes, "Banquise" grey (#565656 on the
+   light logo, #969696 on the dark one). The text is large and bold (1.25rem, 700): WCAG asks 3:1
+   for it, which the logo blue gets on both top bar backgrounds. */
+.webui-brand-blue {
+  color: #108bde;
+}
+
+.webui-brand-grey {
+  color: #565656;
+}
+
+[data-theme="dark"] .webui-brand-grey {
+  color: #969696;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .webui-brand-grey {
+    color: #969696;
+  }
 }
 
 .webui-session {
@@ -206,34 +242,67 @@
 
 /* ─── host states, same colors in every pack ─────────────────────────────────── */
 
+
+:root {
+  --webui-state-ok: hsl(153, 53%, 53%);
+  --webui-state-error: hsl(348, 86%, 61%);
+  --webui-state-maintenance: hsl(229, 53%, 53%);
+  --webui-state-unknown: hsl(0, 0%, 71%);
+}
+
 .state-ok {
-  background-color: hsl(153, 53%, 53%);
+  background-color: var(--webui-state-ok);
 }
 
 .state-error {
-  background-color: hsl(348, 86%, 61%);
+  background-color: var(--webui-state-error);
 }
 
 .state-maintenance {
-  background-color: hsl(229, 53%, 53%);
+  background-color: var(--webui-state-maintenance);
 }
 
 .state-unknown {
-  background-color: hsl(0, 0%, 71%);
+  background-color: var(--webui-state-unknown);
 }
 
-/* Cluster map: one small square per host */
+/* Cluster map: one square per host, big enough to aim at. A linked square shows a clear outline
+   when reached with the keyboard. Its name for screen readers is set by labelTile(). */
 .tile-host {
   display: inline-block;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0.1rem;
-  border-radius: 2px;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0.125rem;
+  border-radius: 3px;
   vertical-align: middle;
 }
 
 a.tile-host:hover {
   outline: 2px solid var(--bulma-text-strong);
+}
+
+a.tile-host:focus-visible {
+  outline: 2px solid var(--bulma-link);
+  outline-offset: 2px;
+}
+
+/* Overview: one card per pack, all of the same height in a row, with the pack state as a colored
+   band on top (data-state, set by the page script) */
+.webui-pack-card {
+  height: 100%;
+  border-top: 0.4rem solid var(--webui-state-unknown);
+}
+
+.webui-pack-card[data-state="ok"] {
+  border-top-color: var(--webui-state-ok);
+}
+
+.webui-pack-card[data-state="error"] {
+  border-top-color: var(--webui-state-error);
+}
+
+.webui-pack-card[data-state="maintenance"] {
+  border-top-color: var(--webui-state-maintenance);
 }
 
 /* Hosts list: rows colored like map tiles, text readable on each color */

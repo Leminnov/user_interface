@@ -165,7 +165,7 @@ async function loadHosts() {
     for (const host of groups[groupName]) {
       const tile = element('a', tileClasses(host, data.refresh));
       tile.href = 'hosts/' + encodeURIComponent(host.host);
-      tile.title = tileTitle(host, data.refresh);
+      labelTile(tile, tileTitle(host, data.refresh));
       tile.addEventListener('click', function (event) {
         clickHost(event, host.host);
       });

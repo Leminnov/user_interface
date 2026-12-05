@@ -310,6 +310,19 @@ function logout() {
 document.getElementById('logout').addEventListener('click', logout);
 
 
+// ─── map squares ────────────────────────────────────────────────────────────────
+// The text of a host square (host name and states) as its tooltip and as its name for screen
+// readers. A square without a link (viewers) is announced as an image with that name.
+
+function labelTile(tile, text) {
+  tile.title = text;
+  tile.setAttribute('aria-label', text);
+  if (tile.tagName !== 'A') {
+    tile.setAttribute('role', 'img');
+  }
+}
+
+
 // ─── menu on phones ─────────────────────────────────────────────────────────────
 // Under 769 pixels the menu is one row that scrolls sideways (bluebanquise-webui.css): with many
 // packs the current one may be off screen. Show it, without moving the page.

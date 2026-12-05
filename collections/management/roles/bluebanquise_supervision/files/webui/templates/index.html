@@ -85,7 +85,7 @@ function renderMap(container, groups, groupNames) {
     for (const host of groups[groupName]) {
       const tile = element('a', 'tile-host state-' + host.state);
       tile.href = 'hosts/' + encodeURIComponent(host.host);
-      tile.title = hostMessage(host);
+      labelTile(tile, hostMessage(host));
       box.appendChild(tile);
     }
     container.appendChild(box);

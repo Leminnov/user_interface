@@ -2,13 +2,13 @@
 
 ## 1. Logo and favicon
 
-- [ ] 1.1 Derive the icon from `bluebanquise/documentation/images/BlueBanquise_logo.svg` (read only; nothing changes in that repository): remove the wordmark and the metadata, use `currentColor` for outlines and the two logo blues for fills, round the coordinates. Verify it renders like the official iceberg in light and dark (side-by-side screenshot) and is under 4 KB.
-- [ ] 1.2 In `webui_base.html` (federator copy, then the three others): the inline icon before a "Blue"/"Banquise" wordmark in the top bar, the favicon data URI with a `prefers-color-scheme` rule, and a Jinja comment giving the logo's origin. Add the wordmark styles to `bluebanquise-webui.css`. Verify the duplicated files check and the layout unit tests pass, and that the brand still shrinks first at 390px.
+- [x] 1.1 Derive the icon from `bluebanquise/documentation/images/BlueBanquise_logo.svg` (read only; nothing changes in that repository): remove the wordmark and the metadata, use `currentColor` for outlines and the two logo blues for fills, round the coordinates. Verify it renders like the official iceberg in light and dark (side-by-side screenshot) and is under 4 KB.
+- [x] 1.2 In `webui_base.html` (federator copy, then the three others): the inline icon before a "Blue"/"Banquise" wordmark in the top bar, the favicon data URI with a `prefers-color-scheme` rule, and a Jinja comment giving the logo's origin. Add the wordmark styles to `bluebanquise-webui.css`. Verify the duplicated files check and the layout unit tests pass, and that the brand still shrinks first at 390px.
 
 ## 2. Overview and maps
 
-- [ ] 2.1 Federator `index.html`: pack cards as `is-one-third-desktop is-half-tablet is-full-mobile`, equal height, with a colored top band by state instead of the square, and the state word kept. Verify on the demo (error, old data).
-- [ ] 2.2 `.tile-host` at 1.4rem with a `focus-visible` outline in `bluebanquise-webui.css`, and `aria-label` set with `title` on map squares in the federator, supervision, slurm and operation `index.html`. Verify the unit tests pass.
+- [x] 2.1 Federator `index.html`: pack cards as `is-one-third-desktop is-half-tablet is-full-mobile`, equal height, with a colored top band by state instead of the square, and the state word kept. Verify on the demo (error, old data).
+- [x] 2.2 `.tile-host` at 1.4rem with a `focus-visible` outline in `bluebanquise-webui.css`, and `aria-label` set with `title` on map squares in the federator, supervision, slurm and operation `index.html`. Verify the unit tests pass.
 
 ## 3. Verification
 
