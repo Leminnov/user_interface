@@ -6,12 +6,12 @@ after each group.
 
 ## 1. Layout
 
-- [ ] 1.1 In `webui_base.html`, add the `<header class="webui-topbar">` above the columns: "BlueBanquise" on the left, and on the right a `<nav aria-label="Session">` with the user name (`title` = full name), the level tag, the mode button and the Log out button, keeping their ids. Remove the title and the Session block from the left menu, and keep the packs menu and the pack version there. Verify that the four copies are identical (duplicated files check) and `bluebanquise-webui.js` is unchanged.
+- [x] 1.1 In `webui_base.html`, add the `<header class="webui-topbar">` above the columns: "BlueBanquise" on the left, and on the right a `<nav aria-label="Session">` with the user name (`title` = full name), the level tag, the mode button and the Log out button, keeping their ids. Remove the title and the Session block from the left menu, and keep the packs menu and the pack version there. Verify that the four copies are identical (duplicated files check) and `bluebanquise-webui.js` is unchanged.
 - [ ] 1.2 In `bluebanquise-webui.css`, add `--webui-topbar-height`, the sticky full-width bar (flex, no wrap, user name ellipsis, brand shrinks first), the wide-screen menu offset (`top` and `height` from the variable), and `#notifications` below the bar. Verify the duplicated files check and that the page renders in the demo (`python3 resources/workflow/webui_demo.py`).
 
 ## 2. Tests
 
-- [ ] 2.1 Add `tests/test_webui_layout.py`: render a page of each pack (federator overview, supervision, slurm, operation). Check that the user name, level, `#theme-toggle` and `#logout` are inside `header.webui-topbar`, that none of them is inside `aside.webui-menu`, that the menu still lists the packs and the pack version, and that each id appears once. Verify the full suite passes on Python 3.9 and 3.13.
+- [x] 2.1 Add `tests/test_webui_layout.py`: render a page of each pack (federator overview, supervision, slurm, operation). Check that the user name, level, `#theme-toggle` and `#logout` are inside `header.webui-topbar`, that none of them is inside `aside.webui-menu`, that the menu still lists the packs and the pack version, and that each id appears once. Verify the full suite passes on Python 3.9 and 3.13.
 
 ## 3. Browser checks
 

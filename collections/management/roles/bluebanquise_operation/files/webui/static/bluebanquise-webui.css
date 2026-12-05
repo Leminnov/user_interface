@@ -8,7 +8,58 @@
  * bluebanquise-webui.css: only what Bulma does not provide, shared by every WebUI pack.
  */
 
-/* ─── layout: left menu, page on the right ───────────────────────────────────── */
+/* ─── layout: top bar, left menu, page on the right ──────────────────────────── */
+
+/* Height of the top bar: the menu and the notifications are placed below it */
+:root {
+  --webui-topbar-height: 3.25rem;
+}
+
+/* Top bar, whole width, always visible: BlueBanquise on the left, the session on the right. It never
+   wraps: on a narrow screen the brand shrinks first, then the user name (ellipsis), so the mode
+   and Log out buttons always fit. */
+.webui-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: var(--webui-topbar-height);
+  padding: 0 1rem;
+  background-color: var(--bulma-scheme-main-bis);
+  border-bottom: 1px solid var(--bulma-border-weak);
+}
+
+.webui-brand {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.webui-session {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.webui-session .tag,
+.webui-session .button {
+  flex-shrink: 0;
+}
+
+.webui-user {
+  min-width: 0;
+  max-width: 12rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 .webui-menu {
   background-color: var(--bulma-scheme-main-bis);
@@ -20,9 +71,9 @@
 @media screen and (min-width: 769px) {
   .webui-menu {
     width: 14rem;
-    height: 100vh;
+    height: calc(100vh - var(--webui-topbar-height));
     position: sticky;
-    top: 0;
+    top: var(--webui-topbar-height);
     overflow-y: auto;
   }
 }
@@ -33,10 +84,11 @@
   min-width: 0;
 }
 
-/* Notifications of apiRequest(), top right corner, above the page */
+/* Notifications of apiRequest(), top right corner below the top bar, above the page: they never
+   cover the session controls */
 #notifications {
   position: fixed;
-  top: 1rem;
+  top: calc(var(--webui-topbar-height) + 1rem);
   right: 1rem;
   z-index: 100;
   width: 24rem;
