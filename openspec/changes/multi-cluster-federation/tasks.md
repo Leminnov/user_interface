@@ -2,7 +2,7 @@
 
 ## 1. Feasibility
 
-- [ ] 1.1 Spike with two demo instances (ports 8180 and 8181) and a throwaway CORS header: after logging in to 8181 in one tab, a page of 8180 reads 8181's summary with `credentials: 'include'`, in Chromium and Firefox; a write from 8180 to 8181 is blocked; an unlisted origin cannot read. Record the results in design.md. Decision gate: if a browser does not send the credentials, stop and choose the fallback with the user.
+- [x] 1.1 Spike with two demo instances (ports 8180 and 8181) and a throwaway CORS header: after logging in to 8181 in one tab, a page of 8180 reads 8181's summary with `credentials: 'include'`, in Chromium and Firefox; a write from 8180 to 8181 is blocked; an unlisted origin cannot read. Record the results in design.md. Decision gate: if a browser does not send the credentials, stop and choose the fallback with the user.
 
 ## 2. Cross-origin reads
 
