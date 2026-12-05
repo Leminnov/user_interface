@@ -10,4 +10,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Browser check with the demo (Chromium, light and dark, the four packs): zero contrast failures; with operations expanded, the moon/sun button switches the explorer at once and the operations stay expanded; the Authorize dialog is centered on the screen and readable; the page background in dark mode is the WebUI's. Save screenshots for review. Verify all pass.
+- [x] 3.1 Browser check with the demo (Chromium, light and dark, the four packs): zero contrast failures; with operations expanded, the moon/sun button switches the explorer at once and the operations stay expanded; the Authorize dialog is centered on the screen and readable; the page background in dark mode is the WebUI's. Save screenshots for review. Verify all pass.

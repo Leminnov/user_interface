@@ -47,6 +47,24 @@ UI top bar (not used).
   report zero failures in both themes, and a switch with the moon/sun button must change the
   explorer without a reload.
 
+## As implemented
+
+- Grouping failures by element and colors (not by element alone) showed two more kinds than the
+  first count: the red required marks (`*`, 3.5:1 on the tinted operation backgrounds) and the
+  numbers of the JSON examples, `rgb(211, 99, 99)` from an inline style of the syntax highlighter,
+  3.45:1 on `#333` (light) and 3.74:1 on `#2a2e30` (dark). The numbers are matched with
+  `span[style*="211, 99, 99"]` and `!important`, the only way over an inline style.
+- Shades (each the nearest HSL lightness of Swagger UI's color reaching 4.6:1 on its worst
+  measured background): light mode GET `#0172e3`, POST `#258559`, DELETE `#eb0707`, PUT
+  `#ad6103`, PATCH `#15836a`, Execute and links `#2274d4`, Authorize `#258559`, Cancel `#da0000`,
+  parameter hints `#6c6c6c`, required marks `#d90000` (also the "required" text after the name,
+  which the script cannot read: measured directly, 4.7:1); dark mode Cancel `#ff6c6c`, response
+  header names `#e4e6e6` (Swagger's dark text); JSON numbers `#dd8585` in both themes.
+- Result: 8606 texts per theme (4 packs, operations expanded, Try it out, schemas, Authorize
+  dialog), 0 under WCAG AA in both themes (before: 330 light, 4478 dark). The moon/sun button
+  switches the explorer without a reload, expanded operations stay open, the Authorize dialog is
+  centered, and the page background is the WebUI's in both themes (10/10 checks).
+
 ## Risks / Trade-offs
 
 - [A Swagger UI update renames classes] → The dark theme comes with the update; only the few
