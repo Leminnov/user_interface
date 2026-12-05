@@ -14,8 +14,9 @@ packs and BlueBanquise versions work together.
   versions and compatibility, and a link that opens that cluster's own WebUI.
 - The **browser reads the other clusters directly**, as it already reads the local packs: the
   federator still holds no secret and calls nothing. Each cluster checks its own users and levels.
-  A cluster where the user is not logged in yet shows "Log in to <cluster>", which opens that
-  cluster's WebUI to log in, then the card fills in.
+  A cluster the user is not connected to shows a Connect button: the browser then reuses a login
+  it holds for that cluster or asks for it once, and the card fills in. No login window ever
+  appears unasked (decided after the browser spike).
 - Packs **allow cross-origin reads** only from the WebUI addresses the administrator lists, and
   only for read-only summary routes. Every write stays on each cluster's own pages. Nothing is
   allowed by default.

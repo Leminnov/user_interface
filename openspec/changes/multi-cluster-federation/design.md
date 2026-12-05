@@ -32,19 +32,22 @@ proxy holding credentials.
   `bluebanquise_webui_allowed_origins` (exact scheme://host[:port], no wildcard) and the route is
   in a fixed read-only list (`get_summary` of every pack, `get_packs` of the federator), the answer
   carries `Access-Control-Allow-Origin: <origin>`, `Access-Control-Allow-Credentials: true` and
-  `Vary: Origin`. Every other route and origin: no CORS header. OPTIONS is not answered with
+  `Vary: Origin`; its 401 carries the `WWW-Authenticate` challenge only when the query asks for it
+  (`login=1`), see the spike results. Every other route and origin: no CORS header, unchanged 401. OPTIONS is not answered with
   permissions, so non-simple (write) requests never pass. The login check, levels and throttling
   are unchanged and apply to the remote cluster's own users.
-- **Login to another cluster:** browsers show no login window for a cross-origin request. A 401
-  (or a network error) makes the card offer "Log in to <cluster>", opening the cluster's WebUI in
-  a new tab; once logged in there, the browser holds that origin's credentials, and the card
-  retries (on focus and every refresh).
-- **Spike first (task 1.1), decision gate:** prove in Chromium and Firefox that cached Basic
-  credentials of origin B are sent on a credentialed CORS GET from origin A, using the demo on two
-  ports. If a browser does not send them, the fallback is decided with the user before going on:
-  (a) the federator forwards the user's own `Authorization` header to the listed clusters' read
-  routes (server-side, no stored secret, same users needed on every cluster), or (b) cards with
-  links only (no remote states).
+- **Connect to another cluster** (chosen after the spike): browsers send a remembered login on a
+  cross-origin read only after a challenge, and a challenge with no usable login opens a login
+  window. So reads are silent (401 without challenge: the card shows Connect), and the card's
+  Connect button makes one read with `?login=1` to that cluster's federator (`GET api/packs`): the
+  browser reuses a login it holds for the cluster (B's own tab: Chromium, Firefox on the same
+  site), or shows one login window (Firefox across sites, or no login yet). The realm is shared by
+  all packs of a cluster, so one login covers them; later silent reads carry it until the browser
+  is closed. Nothing is remembered by the WebUI: after a browser restart the card offers Connect
+  again, never a window unasked.
+- **Spike first (task 1.1), decision gate:** done; results below. The design as first written
+  did not work; the user chose the Connect action over the fallbacks (federator forwarding the
+  user's login, or links only).
 - **Federator `GET api/packs`** (viewer level): `{"contract": 1, "packs": [{"name", "label"}]}`,
   from `bluebanquise_webui_packs`, described in its OpenAPI file.
 - **Declared clusters:** `bluebanquise_webui_clusters: [{name, label, url}]` in the federator

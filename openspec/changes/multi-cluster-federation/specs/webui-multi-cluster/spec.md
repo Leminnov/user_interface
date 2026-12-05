@@ -33,15 +33,37 @@ Nothing SHALL be allowed when no origin is listed.
 - **WHEN** a page from an unlisted address reads hpc2's summary
 - **THEN** the browser receives no cross-origin permission and the page cannot read the answer
 
+### Requirement: No login window unless asked
+A cross-origin read refused for lack of login SHALL be answered 401 without a login challenge,
+unless the read asks for one (`login=1`), so that the browser never opens a login window for
+another cluster unless the user asked to connect to it.
+
+#### Scenario: Overview loads, not connected
+- **WHEN** the overview of hpc1 loads and the user is not connected to hpc2
+- **THEN** no login window appears, and hpc2's card offers Connect
+
 ### Requirement: Cluster cards
 Each declared cluster SHALL have a card on the overview with its overall state (the most important
 state of its compatible packs), each pack's state, its versions and compatibility, and a link to
-that cluster's WebUI. A cluster that cannot be read SHALL say why: not logged in (with a Log in
-link), not answering, or not allowing this WebUI.
+that cluster's WebUI. A cluster that cannot be read SHALL say why: not connected (with a Connect
+button), not answering, or not allowing this WebUI.
 
-#### Scenario: Not logged in yet
-- **WHEN** the user has never logged in to "lab"
-- **THEN** its card says so and offers Log in to lab, which opens lab's WebUI; after login the card fills in
+#### Scenario: Cluster stopped
+- **WHEN** lab's management host does not answer
+- **THEN** lab's card says it does not answer, and the other cards are unaffected
+
+### Requirement: Connect to a cluster
+The Connect button of a card SHALL make one read that asks for a login: the browser reuses a login
+it holds for that cluster, or asks for one once. The card SHALL then fill in, and stay filled
+until the browser forgets the login.
+
+#### Scenario: Connect after logging in to the cluster's own WebUI
+- **WHEN** the user logged in to "lab" in another tab, then presses Connect on lab's card
+- **THEN** the card fills in (in Firefox, for a cluster on another domain, the browser asks for lab's login once)
+
+#### Scenario: Connect without any login
+- **WHEN** the user presses Connect on lab's card without having logged in to lab
+- **THEN** the browser asks for lab's user and password, and the card fills in after login
 
 ### Requirement: Per-cluster compatibility
 Every pack of every cluster SHALL be checked with the compatibility rule of

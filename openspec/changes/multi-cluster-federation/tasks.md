@@ -6,12 +6,12 @@
 
 ## 2. Cross-origin reads
 
-- [ ] 2.1 `webui_auth.py` (federator copy, then the three others): CORS answers for listed origins and the read-only route list; `bluebanquise_webui_allowed_origins` in every pack's settings (default empty). Unit tests: listed origin on a summary, unlisted origin, write route, OPTIONS, no origin listed. Verify the duplicated files check and unit tests pass.
+- [ ] 2.1 `webui_auth.py` (federator copy, then the three others): CORS answers for listed origins and the read-only route list, their 401 without challenge unless `login=1`; `bluebanquise_webui_allowed_origins` in every pack's settings (default empty). Unit tests: listed origin on a summary (granted, 401 with and without `login=1`), unlisted origin, write route, OPTIONS, no origin listed. Verify the duplicated files check and unit tests pass.
 - [ ] 2.2 Federator `GET api/packs` and its OpenAPI description. Verify OpenAPI answer validation and coverage pass.
 
 ## 3. Clusters on the overview
 
-- [ ] 3.1 `bluebanquise_webui_clusters` in the federator settings (HTTPS check); the Clusters section: cards, states, versions, compatibility, Log in and Open links, retry on focus and refresh. Verify in the two-instance demo: logged in, not logged in, stopped, older version.
+- [ ] 3.1 `bluebanquise_webui_clusters` in the federator settings (HTTPS check); the Clusters section: cards, states, versions, compatibility, Connect button and Open link, silent reads at every refresh. Verify in the two-instance demo: connected, not connected (no login window), stopped, older version.
 - [ ] 3.2 About: a Clusters section with each cluster's packs and versions. Verify in the demo.
 
 ## 4. Demo, docs and verification
