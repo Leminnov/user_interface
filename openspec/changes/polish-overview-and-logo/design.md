@@ -1,0 +1,56 @@
+# Design
+
+## Context
+
+- Official logo: `bluebanquise/documentation/images/BlueBanquise_logo.svg` (light background,
+  17.8 KB, Inkscape, 32 paths: an iceberg plus the "BlueBanquise" wordmark) and
+  `BlueBanquise_logo_dark.svg`. The documentation repository is CC BY-NC-SA 4.0. The user
+  confirmed the logo may be used in this MIT collection. That confirmation is the basis of this
+  change, and the template records where the icon comes from.
+- The top bar (`move-session-to-top-right`) holds `p.webui-brand` with the text "BlueBanquise".
+- Duplicated-file headers are written in comments of the file type (`#`, `//`, `/* */`, `{# #}`).
+  An SVG file could only carry an XML comment, which `check_duplicated_files.py` does not read.
+- Map squares are `.tile-host` (1.1rem) in the duplicated CSS. Maps are built by each pack's
+  `index.html` script with `element(...)`, and the overview sets `tile.title` to the host name and
+  states.
+- Overview pack cards: `column is-one-quarter` with a `box`, and a `.tile-host` square plus a
+  state word.
+
+## Goals / Non-Goals
+
+**Goals:** a recognizable BlueBanquise mark, a favicon without a 404, an overview that reads at a
+glance, keyboard-usable maps.
+
+**Non-Goals:** redesigning other pages or the color palette, or animations.
+
+## Decisions
+
+- **Icon:** derived once from the official light SVG. The wordmark paths and the Inkscape
+  metadata are removed, and the coordinates are rounded. Outline strokes use `currentColor`, the
+  above-water fills a light blue, and the underwater fills the logo blue. That follows the theme
+  without a second file. Target size: under 4 KB.
+- **No separate file:** the icon is an inline `<svg>` in `webui_base.html` (`aria-hidden`, the
+  text stays the accessible name), and the favicon is the same SVG as a data URI in `<link
+  rel="icon">`, with a `prefers-color-scheme` rule inside so the tab icon also suits dark browser
+  chrome. No static file means no new duplicated file without a header, and no request that can
+  fail. The template gives the origin in a Jinja comment.
+- **Wordmark:** `<span class="webui-brand-blue">Blue</span><span>Banquise</span>`. The blue is the
+  logo's (`#1a8fe3`, checked for contrast on both theme backgrounds), and "Banquise" uses the
+  theme's text color.
+- **Pack cards:** `column is-one-third-desktop is-half-tablet is-full-mobile`, with the box at
+  `height: 100%`. The band is a 0.4rem top border on the box (`webui-pack-card` plus `state-*`
+  border colors), set by the existing script where it sets the square today. The square is
+  removed, and the state word stays.
+- **Host squares:** `.tile-host` becomes 1.4rem, with `a.tile-host:focus-visible { outline: 2px
+  solid var(--bulma-link); outline-offset: 2px }`. The script that sets `title` also sets
+  `aria-label` to the same text (overview, supervision, slurm and operation maps).
+  - The legend squares use the same class, so they grow too, which keeps them consistent.
+
+## Risks / Trade-offs
+
+- [The inline SVG makes every page about 4 KB bigger] → Pages are small and served on the
+  management network.
+- [The logo licence] → It rests on the user's confirmation, recorded here. If maintainers
+  decide otherwise, removing the inline SVG and the favicon line reverts it.
+- [Bigger squares make large clusters' maps taller] → 1.4rem keeps a 1000-host group within a few
+  rows on a desktop. The map already wraps.
