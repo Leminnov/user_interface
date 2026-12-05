@@ -240,6 +240,24 @@
   background-color: hsla(var(--bulma-danger-h), var(--bulma-danger-s), var(--bulma-danger-l), 0.12);
 }
 
+/* ─── API explorer (Swagger UI) ──────────────────────────────────────────────────── */
+/* The version badges next to the API title ("1.0.0", "OAS 3.1") hold their text in a <pre>, to
+   which Bulma gives a light background: white text on light grey in light mode, and the badge
+   colors hidden in dark mode. The <pre> is made transparent, and the badges use darker shades of
+   Swagger's grey and green, so the white text is at least 4.5:1 (5.8:1 and 5.6:1). */
+#swagger-ui .info .title small {
+  background-color: #5f6672;
+}
+
+#swagger-ui .info .title small.version-stamp {
+  background-color: #4a7300;
+}
+
+#swagger-ui .info .title small pre {
+  background-color: transparent;
+  color: #ffffff;
+}
+
 /* ─── host states, same colors in every pack ─────────────────────────────────── */
 
 
