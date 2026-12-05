@@ -334,44 +334,81 @@ displaySettings.addEventListener('change', function (event) {
   }
 });
 
-// The panel closes on a click outside it, and on Escape (focus back on the button)
-document.addEventListener('click', function (event) {
-  if (displaySettings.open && !displaySettings.contains(event.target)) {
-    displaySettings.open = false;
-  }
-});
-document.addEventListener('keydown', function (event) {
-  if (event.key === 'Escape' && displaySettings.open) {
-    displaySettings.open = false;
-    displaySettings.querySelector('summary').focus();
-  }
-});
-
 showDisplaySettings();
 applyDarkStyle();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyDarkStyle);
 
 
-// ─── log out ────────────────────────────────────────────────────────────────────
-// A browser keeps Basic credentials until it is closed, and has no way to forget them on request.
-// The Log out button replaces them: it sends a request with the reserved user "logout", which the
-// packs accept for this request only (X-BlueBanquise-Logout header), so the browser keeps these
-// credentials instead of the real ones. The next page gets them, refuses them and asks for a
-// user and password. All packs share the same address and realm: this logs out of all of them.
-// XMLHttpRequest is used because it is the only API whose credentials the browsers keep: a fetch()
-// with an Authorization header does not change the credentials the browser remembers.
+// ─── menus of the top bar ───────────────────────────────────────────────────────
+// The Display panel and the user menu are <details>: they open and close natively with the mouse
+// and the keyboard. One is open at a time; a click outside or Escape closes them (focus back on
+// the button).
 
-function logout() {
+const popovers = document.querySelectorAll('details.webui-popover');
+for (const popover of popovers) {
+  popover.addEventListener('toggle', function () {
+    if (popover.open) {
+      for (const other of popovers) {
+        if (other !== popover) {
+          other.open = false;
+        }
+      }
+    }
+  });
+}
+document.addEventListener('click', function (event) {
+  for (const popover of popovers) {
+    if (popover.open && !popover.contains(event.target)) {
+      popover.open = false;
+    }
+  }
+});
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Escape') {
+    return;
+  }
+  for (const popover of popovers) {
+    if (popover.open) {
+      popover.open = false;
+      popover.querySelector('summary').focus();
+    }
+  }
+});
+
+
+// ─── switch user, log out ───────────────────────────────────────────────────────
+// A browser keeps Basic credentials until it is closed, and has no way to forget them on request.
+// forgetCredentials() replaces them: it sends a request with the reserved user "logout", which the
+// packs accept for this request only (X-BlueBanquise-Logout header), so the browser keeps these
+// credentials instead of the real ones. All packs share the same address and realm: this logs out
+// of all of them. XMLHttpRequest is used because it is the only API whose credentials the browsers
+// keep: a fetch() with an Authorization header does not change the credentials it remembers.
+//   - Switch user: then reload: the pack refuses "logout" and the browser asks for a login.
+//   - Log out: then open the logged-out page (../logged-out, static, served without login), whose
+//     Log in link goes back to the cluster overview, and to the browser's login window.
+
+function forgetCredentials(then) {
   const request = new XMLHttpRequest();
   request.open('GET', window.location.origin + SCRIPT_ROOT + '/', true, 'logout', 'logout');
   request.setRequestHeader('X-BlueBanquise-Logout', '1');
-  request.onloadend = function () {
-    window.location.href = './';
-  };
+  request.onloadend = then;
   request.send();
 }
 
-document.getElementById('logout').addEventListener('click', logout);
+function switchUser() {
+  forgetCredentials(function () {
+    window.location.href = './';
+  });
+}
+
+function logOut() {
+  forgetCredentials(function () {
+    window.location.href = new URL('../logged-out', document.baseURI).href;
+  });
+}
+
+document.getElementById('switch-user').addEventListener('click', switchUser);
+document.getElementById('logout').addEventListener('click', logOut);
 
 
 // ─── map squares ────────────────────────────────────────────────────────────────

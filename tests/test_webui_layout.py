@@ -80,7 +80,7 @@ def parse(demo, path, user='op'):
 @pytest.mark.parametrize('path', PAGES)
 def test_session_controls_in_the_top_bar(demo, path):
     page = parse(demo, path)
-    for control in ('logout', 'display-settings'):
+    for control in ('display-settings', 'user-menu', 'switch-user', 'about-open', 'logout'):
         assert len(page.ids[control]) == 1, control
         chain = page.ids[control][0]
         assert inside(chain, 'header', 'webui-topbar') and inside(chain, 'nav', 'webui-session'), control
@@ -92,7 +92,8 @@ def test_user_and_level_in_the_session(demo, user, level):
     page = parse(demo, '/webui/slurm/', user)
     session_texts = [text for text, chain in page.texts
                      if inside(chain, 'nav', 'webui-session') and not inside(chain, 'details', 'webui-settings')]
-    assert session_texts[:3] == [user, level, 'Log out']
+    # The user menu button shows the user and level; its panel repeats them, then the actions
+    assert session_texts == [user, level, user, level, 'Switch user', 'About', 'Log out']
     menu_texts = [text for text, chain in page.texts if inside(chain, 'aside', 'webui-menu')]
     assert user not in menu_texts and level not in menu_texts and 'Session' not in menu_texts
 
@@ -117,7 +118,7 @@ def test_logo_and_favicon(demo, path):
     logos = [(attrs, chain) for tag, attrs, chain in page.elements if tag == 'svg' and 'webui-logo' in attrs.get('class', '').split()]
     assert len(logos) == 1
     attrs, chain = logos[0]
-    assert attrs.get('aria-hidden') == 'true' and inside(chain, 'p', 'webui-brand') and inside(chain, 'header', 'webui-topbar')
+    assert attrs.get('aria-hidden') == 'true' and inside(chain, 'a', 'webui-brand') and inside(chain, 'header', 'webui-topbar')
     icons = [attrs for tag, attrs, chain in page.elements if tag == 'link' and attrs.get('rel') == 'icon']
     assert len(icons) == 1 and icons[0]['href'].startswith('data:image/svg+xml,')
     assert 'prefers-color-scheme' in icons[0]['href'] and len(icons[0]['href']) < 4096
@@ -142,3 +143,12 @@ def test_display_settings(demo, path):
                       ('webui-palette', 'standard'), ('webui-palette', 'colorblind')]
     summary = [attrs for tag, attrs, chain in page.elements if tag == 'summary' and inside(chain, 'details', 'webui-settings')]
     assert len(summary) == 1 and summary[0].get('aria-label') == 'Display settings'
+
+
+@pytest.mark.parametrize('path', PAGES)
+def test_logo_links_to_the_cluster_overview(demo, path):
+    """specs/webui-user-menu: the logo and wordmark are one link to the federator"""
+    page = parse(demo, path)
+    links = [attrs for tag, attrs, chain in page.elements if tag == 'a' and 'webui-brand' in attrs.get('class', '').split()]
+    assert len(links) == 1
+    assert links[0]['href'] == '../cluster/' and links[0]['aria-label'] == 'BlueBanquise, cluster overview'

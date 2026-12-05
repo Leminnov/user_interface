@@ -84,21 +84,21 @@
   gap: 0.5rem;
 }
 
-/* Display settings: a button opening a small panel under the top bar, right-aligned so that it
-   stays inside the window on a phone */
-.webui-settings {
+/* Menus of the top bar (Display settings, user menu): a button opening a small panel under the
+   top bar, right-aligned so that it stays inside the window on a phone */
+.webui-popover {
   position: relative;
 }
 
-.webui-settings > summary {
+.webui-popover > summary {
   list-style: none;
 }
 
-.webui-settings > summary::-webkit-details-marker {
+.webui-popover > summary::-webkit-details-marker {
   display: none;
 }
 
-.webui-settings-panel {
+.webui-popover-panel {
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
@@ -131,6 +131,22 @@
   margin: 0 0 0.25rem 0;
 }
 
+/* User menu: the button shows the user and level; the panel the session actions and About */
+.webui-user-menu > summary {
+  gap: 0.4rem;
+}
+
+.webui-user-menu .webui-popover-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 12rem;
+}
+
+.webui-user-menu-name {
+  overflow-wrap: anywhere;
+}
+
 .webui-user {
   max-width: 12rem;
   overflow: hidden;
@@ -141,6 +157,11 @@
 @media screen and (max-width: 480px) {
   .webui-user {
     max-width: 6rem;
+  }
+
+  /* The level stays in the panel */
+  .webui-user-level {
+    display: none;
   }
 }
 

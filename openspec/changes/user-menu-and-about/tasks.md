@@ -2,7 +2,7 @@
 
 ## 1. Logo and user menu
 
-- [ ] 1.1 `webui_base.html` (federator copy, then the three others): the logo and wordmark as a link to `../cluster/`; the user menu (user, level; Switch user, Log out, About) in place of the Log out button. `bluebanquise-webui.js`: menu behavior shared with the Display panel, Switch user (today's logout), Log out to `/webui/logged-out`. `bluebanquise-webui.css`: menu styles, phone layout. Update `tests/test_webui_layout.py`. Verify the duplicated files check and unit tests pass.
+- [x] 1.1 `webui_base.html` (federator copy, then the three others): the logo and wordmark as a link to `../cluster/`; the user menu (user, level; Switch user, Log out, About) in place of the Log out button. `bluebanquise-webui.js`: menu behavior shared with the Display panel, Switch user (today's logout), Log out to `/webui/logged-out`. `bluebanquise-webui.css`: menu styles, phone layout. Update `tests/test_webui_layout.py`. Verify the duplicated files check and unit tests pass.
 - [ ] 1.2 Federator role: the logged-out page (static, inline styles, Log in link) and its Apache `Alias`, no login. Verify with the role tests and the demo (the demo serves it the same way).
 
 ## 2. Versions and compatibility
