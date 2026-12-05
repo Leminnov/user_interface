@@ -37,6 +37,13 @@ which levels may act.
 - **Alternative rejected:** hiding unavailable buttons. The layout would jump, and operators
   would not learn that the action exists.
 
+- **Readable red outline (found during apply):** Bulma 1.0.4 draws `is-danger is-outlined` with
+  the danger color at 70% lightness, 2.8:1 on a white box, and an outlined button does not fill on
+  hover. A rule in the duplicated `bluebanquise-webui.css` uses Bulma's
+  `--bulma-danger-on-scheme-l` (40% light, 70% dark) for the text and border, and a 12% red tint
+  on hover, focus and press. Measured: 5.83:1 at rest and 5.16:1 hovered in light mode, 6.46:1 and
+  5.52:1 in dark mode.
+
 ## Risks / Trade-offs
 
 - [Operators used to green On and red Off] → The labels are unchanged, and Off and Reset are still

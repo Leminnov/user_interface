@@ -105,6 +105,23 @@
   --bulma-notification-color-l: var(--bulma-soft-invert-l);
 }
 
+/* ─── disruptive actions: red outline, readable in both themes ──────────────────── */
+/* Off, Reset, Drain are "button is-danger is-outlined". Bulma draws the outline and its text with
+   the danger color (70% lightness): 2.8:1 on a light page. --bulma-danger-on-scheme-l is Bulma's
+   lightness for red text on the page background (40% light, 70% dark): at least 4.5:1 in both
+   themes. Bulma 1.0.4 does not fill an outlined button on hover: a light red tint shows it, and
+   the text stays readable on it. */
+.button.is-danger.is-outlined {
+  border-color: hsl(var(--bulma-danger-h), var(--bulma-danger-s), var(--bulma-danger-on-scheme-l));
+  color: hsl(var(--bulma-danger-h), var(--bulma-danger-s), var(--bulma-danger-on-scheme-l));
+}
+
+.button.is-danger.is-outlined:hover,
+.button.is-danger.is-outlined:focus-visible,
+.button.is-danger.is-outlined:active {
+  background-color: hsla(var(--bulma-danger-h), var(--bulma-danger-s), var(--bulma-danger-l), 0.12);
+}
+
 /* ─── host states, same colors in every pack ─────────────────────────────────── */
 
 .state-ok {

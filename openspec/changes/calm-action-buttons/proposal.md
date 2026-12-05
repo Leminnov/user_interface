@@ -36,4 +36,5 @@ Disruptive actions (power off, reset, drain) look no different from harmless one
 
 - Templates: supervision `host.html`; slurm `index.html` and `host.html`; operation
   `index.html` and `host.html`.
-- No change to the duplicated files or the APIs.
+- `bluebanquise-webui.css` (duplicated, all packs): one rule so the red outline is readable in light
+  mode (Bulma's outlined danger text is 2.8:1 on white). No API change.
