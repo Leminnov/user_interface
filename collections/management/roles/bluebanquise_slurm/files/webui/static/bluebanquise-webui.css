@@ -200,6 +200,51 @@
   }
 }
 
+/* ─── readable helper texts, every theme and dark style ──────────────────────────── */
+/* Bulma's grey and colored text helpers have fixed colors, made for a white page: on a dark page,
+   or for the colored count numbers on white, they fall under WCAG AA. Grey texts and the menu
+   label use the theme's weak text color, with a lightness that reaches 4.5:1 on the page and menu
+   backgrounds; colored texts use Bulma's "on scheme" colors, made for text on the page. A dark
+   style may set its own --bulma-text-weak-l. */
+:root {
+  --bulma-text-weak-l: 45%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bulma-text-weak-l: 62%;
+  }
+}
+
+[data-theme="dark"] {
+  --bulma-text-weak-l: 62%;
+}
+
+.has-text-grey,
+.menu-label {
+  color: var(--bulma-text-weak) !important;
+}
+
+.has-text-success {
+  color: var(--bulma-success-on-scheme) !important;
+}
+
+.has-text-danger {
+  color: var(--bulma-danger-on-scheme) !important;
+}
+
+.has-text-link {
+  color: var(--bulma-link-on-scheme) !important;
+}
+
+.has-text-warning {
+  color: var(--bulma-warning-on-scheme) !important;
+}
+
+.has-text-info {
+  color: var(--bulma-info-on-scheme) !important;
+}
+
 /* The page column may shrink below the width of its content (a flex item does not by default):
    without this, a wide table or output pushes the whole page past the right edge of the screen. */
 .webui-page {

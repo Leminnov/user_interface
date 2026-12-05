@@ -2,7 +2,7 @@
 
 ## 1. Common contrast fixes
 
-- [ ] 1.1 `bluebanquise-webui.css` (federator copy, then the three others): grey helper texts and the menu label on the theme's weak text color, colored texts on the "on scheme" colors, readable selected small link buttons. Verify with the measurement script: zero texts under WCAG AA in light and default dark; the duplicated files check and unit tests pass.
+- [x] 1.1 `bluebanquise-webui.css` (federator copy, then the three others): grey helper texts and the menu label on the theme's weak text color, colored texts on the "on scheme" colors, readable selected small link buttons. Verify with the measurement script: zero texts under WCAG AA in light and default dark; the duplicated files check and unit tests pass.
 
 ## 2. Dark styles
 
