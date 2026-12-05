@@ -40,11 +40,17 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
   <link rel="stylesheet" href="static/bluebanquise-webui.css">
   <script>
     // Apply the display settings (Display button of the top bar) before the page is drawn. Theme:
-    // light or dark forces it, anything else (system, nothing saved) follows the system.
+    // light or dark forces it, anything else (system, nothing saved) follows the system. The dark
+    // style is set only while the page is dark.
     try {
       const theme = localStorage.getItem('theme');
       if (theme === 'light' || theme === 'dark') {
         document.documentElement.setAttribute('data-theme', theme);
+      }
+      const darkStyle = localStorage.getItem('dark-style');
+      const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark && darkStyle && darkStyle !== 'default') {
+        document.documentElement.setAttribute('data-dark-style', darkStyle);
       }
       if (localStorage.getItem('palette') === 'colorblind') {
         document.documentElement.setAttribute('data-palette', 'colorblind');
@@ -72,6 +78,14 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
             <label class="radio"><input type="radio" name="webui-theme" value="system"> System</label>
             <label class="radio"><input type="radio" name="webui-theme" value="light"> Light</label>
             <label class="radio"><input type="radio" name="webui-theme" value="dark"> Dark</label>
+          </fieldset>
+          <fieldset>
+            <legend>Dark style</legend>
+            <label class="radio"><input type="radio" name="webui-dark-style" value="default"> Default</label>
+            <label class="radio"><input type="radio" name="webui-dark-style" value="catppuccin-mocha"> Catppuccin Mocha</label>
+            <label class="radio"><input type="radio" name="webui-dark-style" value="github-dark"> GitHub Dark</label>
+            <label class="radio"><input type="radio" name="webui-dark-style" value="nord"> Nord</label>
+            <label class="radio"><input type="radio" name="webui-dark-style" value="dracula"> Dracula</label>
           </fieldset>
           <fieldset>
             <legend>State colors</legend>

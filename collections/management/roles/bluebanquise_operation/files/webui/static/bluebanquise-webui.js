@@ -257,6 +257,8 @@ function saveSetting(name, value) {
 // applied early by a small script in the <head> of webui_base.html:
 //   - theme: system (default: Bulma follows the system theme, no data-theme), light or dark
 //     (data-theme on <html>);
+//   - dark style: default, or a palette (data-dark-style on <html>, set only while the page is
+//     dark, so one CSS block per style serves both forced and system dark);
 //   - state colors: standard (default) or colorblind (data-palette="colorblind" on <html>, read by
 //     bluebanquise-webui.css).
 
@@ -281,6 +283,23 @@ function applyTheme(choice) {
   }
 }
 
+const DARK_STYLES = ['default', 'catppuccin-mocha', 'github-dark', 'nord', 'dracula'];
+
+function savedDarkStyle() {
+  const style = savedSetting('dark-style');
+  return DARK_STYLES.includes(style) ? style : 'default';
+}
+
+// Called whenever the theme, the dark style or the system theme changes
+function applyDarkStyle() {
+  const style = savedDarkStyle();
+  if (currentTheme() === 'dark' && style !== 'default') {
+    document.documentElement.setAttribute('data-dark-style', style);
+  } else {
+    document.documentElement.removeAttribute('data-dark-style');
+  }
+}
+
 function applyPalette(choice) {
   if (choice === 'colorblind') {
     document.documentElement.setAttribute('data-palette', 'colorblind');
@@ -296,6 +315,7 @@ function showDisplaySettings() {
   const theme = ['light', 'dark'].includes(savedSetting('theme')) ? savedSetting('theme') : 'system';
   const palette = savedSetting('palette') === 'colorblind' ? 'colorblind' : 'standard';
   displaySettings.querySelector('input[name="webui-theme"][value="' + theme + '"]').checked = true;
+  displaySettings.querySelector('input[name="webui-dark-style"][value="' + savedDarkStyle() + '"]').checked = true;
   displaySettings.querySelector('input[name="webui-palette"][value="' + palette + '"]').checked = true;
 }
 
@@ -304,6 +324,10 @@ displaySettings.addEventListener('change', function (event) {
   if (event.target.name === 'webui-theme') {
     applyTheme(event.target.value);
     saveSetting('theme', event.target.value);
+    applyDarkStyle();
+  } else if (event.target.name === 'webui-dark-style') {
+    saveSetting('dark-style', event.target.value);
+    applyDarkStyle();
   } else if (event.target.name === 'webui-palette') {
     applyPalette(event.target.value);
     saveSetting('palette', event.target.value);
@@ -324,6 +348,7 @@ document.addEventListener('keydown', function (event) {
 });
 
 showDisplaySettings();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyDarkStyle);
 
 
 // ─── log out ────────────────────────────────────────────────────────────────────

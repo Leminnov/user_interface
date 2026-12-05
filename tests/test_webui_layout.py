@@ -130,12 +130,15 @@ def test_viewer_sees_the_top_bar_on_the_explorer(demo):
 
 @pytest.mark.parametrize('path', PAGES)
 def test_display_settings(demo, path):
-    """specs/webui-display-settings: the theme (System, Light, Dark) and state colors (Standard,
-    Colour-blind safe) are radio buttons of the Display panel, in the top bar"""
+    """specs/webui-display-settings and webui-dark-styles: the theme (System, Light, Dark), the dark
+    style and the state colors (Standard, Colour-blind safe) are radio buttons of the Display panel,
+    in the top bar"""
     page = parse(demo, path)
     radios = [(attrs['name'], attrs['value']) for tag, attrs, chain in page.elements
               if tag == 'input' and attrs.get('type') == 'radio' and inside(chain, 'details', 'webui-settings')]
     assert radios == [('webui-theme', 'system'), ('webui-theme', 'light'), ('webui-theme', 'dark'),
+                      ('webui-dark-style', 'default'), ('webui-dark-style', 'catppuccin-mocha'), ('webui-dark-style', 'github-dark'),
+                      ('webui-dark-style', 'nord'), ('webui-dark-style', 'dracula'),
                       ('webui-palette', 'standard'), ('webui-palette', 'colorblind')]
     summary = [attrs for tag, attrs, chain in page.elements if tag == 'summary' and inside(chain, 'details', 'webui-settings')]
     assert len(summary) == 1 and summary[0].get('aria-label') == 'Display settings'
