@@ -29,7 +29,7 @@ from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.security import generate_password_hash
 
 try:
-    from openapi_core import OpenAPI
+    from openapi_core import Config, OpenAPI
     from openapi_core.contrib.werkzeug import WerkzeugOpenAPIRequest, WerkzeugOpenAPIResponse
 except ImportError:
     OpenAPI = None
@@ -99,11 +99,18 @@ def openapi_description(role):
         with open(role_path(role, 'files', 'openapi.yaml'), 'r') as f:
             description = yaml.safe_load(f)
         description['servers'] = [{'url': 'http://localhost/'}]
-        openapi_cache[role] = OpenAPI.from_dict(description)
+        # openapi-core gives non-JSON bodies as bytes: decoded, they validate against
+        # {type: string} as any client sees them (the YAML description, the 401 page)
+        text = {'application/yaml': decode_text, 'text/html': decode_text}
+        openapi_cache[role] = OpenAPI.from_dict(description, config=Config(extra_media_type_deserializers=text))
     return openapi_cache[role]
 
 
 described_cache = {}
+
+
+def decode_text(value):
+    return value.decode('utf-8') if isinstance(value, bytes) else value
 
 
 def described_operations(role):

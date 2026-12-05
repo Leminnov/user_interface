@@ -97,8 +97,11 @@ implementing:
   resolves differently from Flask;
 - the Log out button's request, which is the same on every route.
 
-Non-JSON answers (the YAML description, the 401 page) are described without a `schema` (raw
-content in OpenAPI 3.1): `openapi-core` hands them over as bytes, which `type: string` refuses.
+Non-JSON answers (the YAML description, the 401 page) are described with `schema: {type:
+string}`. `openapi-core` hands them over as bytes, so the tests register text decoders for
+`application/yaml` and `text/html` (`extra_media_type_deserializers`). Describing them without a
+schema was tried first: `openapi-python-client --fail-on-warning` refuses a media type without a
+schema.
 The coverage check only runs on a whole-suite run (`args_source == TESTPATHS`, no `-k` or `-m`),
 so running a single file does not fail it.
 
@@ -136,7 +139,9 @@ request (no restart needed after an upgrade). The route is described in the docu
 
 ### Client generation smoke test
 In the CI lint job: `openapi-python-client generate --path <file> --fail-on-warning` for each
-pack, into a temporary folder, discarded. It catches constructs that are valid OpenAPI but
+pack, into a temporary folder, discarded. Its config maps `application/yaml` to `text/plain`
+(`content_type_overrides`): the generator does not support YAML answers, and `GET
+/api/openapi.yaml` is text for a client. It catches constructs that are valid OpenAPI but
 unusable by generators. Nothing is published.
 
 ## Risks / Trade-offs

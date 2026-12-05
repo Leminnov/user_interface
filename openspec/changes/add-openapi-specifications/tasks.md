@@ -31,7 +31,7 @@
 
 ## 6. CI
 
-- [ ] 6.1 Add to the CI lint job: install `tests/requirements-openapi.txt`, run `python3 resources/workflow/check_openapi.py`, and run `openapi-python-client generate --fail-on-warning` for each pack into a temporary folder. Install it in the 3.13 unit tests job too. Verify with `actionlint` and `zizmor`, and by running each step locally.
+- [x] 6.1 Add to the CI lint job: install `tests/requirements-openapi.txt`, run `python3 resources/workflow/check_openapi.py`, and run `openapi-python-client generate --fail-on-warning` for each pack into a temporary folder. Install it in the 3.13 unit tests job too. Verify with `actionlint` and `zizmor`, and by running each step locally.
 - [ ] 6.2 Prove the gates fail locally: an undescribed route, a wrong level, a differing federator schema, and a renamed response field each fail their own step. Then (after the user approves the push) verify a green run on the fork.
 
 ## Workflow follow-up
