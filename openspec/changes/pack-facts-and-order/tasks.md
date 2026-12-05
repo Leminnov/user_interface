@@ -11,4 +11,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Browser check (Chromium, light and dark, both palettes, the four dark styles, 1280 and 390): tiles and their marks, the CPU bar, dimmed zeros, the order in the menu, cards, About and the API explorer; every text at WCAG AA; earlier checks still pass. Save screenshots. Verify all pass.
+- [x] 3.1 Browser check (Chromium, light and dark, both palettes, the four dark styles, 1280 and 390): tiles and their marks, the CPU bar, dimmed zeros, the order in the menu, cards, About and the API explorer; every text at WCAG AA; earlier checks still pass. Save screenshots. Verify all pass.

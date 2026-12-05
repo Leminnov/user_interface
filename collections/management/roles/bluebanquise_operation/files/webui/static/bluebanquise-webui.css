@@ -887,18 +887,19 @@ a.tile-host:focus-visible {
 }
 
 /* Facts given as data: one tile per number, its label under it, a mark in its state color on the
-   left (none for a neutral fact), a fill bar for a share (two columns wide), a dimmed zero */
+   left (none for a neutral fact), a fill bar for a share (wider), a dimmed zero. Tiles wrap: each
+   is at least as wide as its label (a word is never cut) and they grow to fill their row. */
 .webui-facts.is-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
 .webui-fact {
   display: flex;
+  flex: 1 0 4.5rem;
   flex-direction: column;
   gap: 0.1rem;
-  min-width: 0;
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--bulma-border-weak);
   border-left: 3px solid var(--bulma-border);
@@ -937,11 +938,11 @@ a.tile-host:focus-visible {
 .webui-fact-label {
   font-size: 0.75rem;
   color: var(--bulma-text-weak);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .webui-fact.has-share {
-  grid-column: span 2;
+  flex-basis: 9rem;
 }
 
 .webui-fact-bar {
