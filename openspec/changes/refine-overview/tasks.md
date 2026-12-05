@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- [ ] 1.1 Remove the cluster cards from `index.html` and their script; the cluster list of `webui_base.html` (all packs) shows each other cluster's state and Connect (shared `readCluster()`); About points to the list; README and the `multi-cluster-federation` spec follow. Update the tests. Verify the duplicated files check and the unit tests pass.
+- [x] 1.1 Remove the cluster cards from `index.html` and their script; the cluster list of `webui_base.html` (all packs) shows each other cluster's state and Connect (shared `readCluster()`); About points to the list; README and the `multi-cluster-federation` spec follow. Update the tests. Verify the duplicated files check and the unit tests pass.
 - [ ] 1.2 Pack cards of `index.html` and `host.html`: badge, fact chips (`showFacts()`), footer, stretched link, hover and focus. Verify the unit tests pass.
 
 ## 2. Verification

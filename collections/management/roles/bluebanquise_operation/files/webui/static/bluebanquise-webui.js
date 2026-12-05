@@ -461,15 +461,86 @@ async function clusterRead(url, login) {
   return {ok: response.ok && data !== null, status: response.status, data: data};
 }
 
-// The other clusters of the overview, under the packs: each one's federator, then its packs. A
-// cluster the user is not connected to is one row, pointing to Connect on the overview.
+// ─── other clusters: their state in the cluster list ───────────────────────────
+// When the cluster list of the top bar opens, each other cluster is read silently, with the login
+// the browser holds for it (each cluster checks its own users and levels, and lists this WebUI in
+// bluebanquise_webui_allowed_origins): its state, or "not connected" with a Connect button, which
+// makes the reads ask for the login (?login=1): the browser reuses a login it holds for that
+// cluster (opened in another tab), or shows its login window once. Every pack read asks, as a
+// browser sends a login it holds without being asked only below the path where it was asked.
+// Read on opening only: no cross-origin reads on every page load.
+
+// A cluster's state: its most important pack state. Unlike a host, an error of a cluster stands
+// out before its maintenance.
+const CLUSTER_STATES = ['error', 'maintenance', 'unknown', 'ok'];
+
+// {state: the cluster's state or null, notConnected: a read needs a login, text: in words}
+async function readCluster(base, login, range) {
+  const packs = await clusterRead(base + 'cluster/api/packs', login);
+  if (!packs.ok) {
+    const notConnected = packs.status === 401;
+    return {state: null, notConnected: notConnected,
+            text: notConnected ? 'not connected' : (packs.status === 0 ? 'does not answer, or does not allow this WebUI' : 'error ' + packs.status)};
+  }
+  const results = await Promise.all(packs.data.packs.map(function (entry) {
+    return clusterRead(base + entry.name + '/api/summary', login);
+  }));
+  const states = [];
+  let notConnected = false;
+  for (const result of results) {
+    if (result.status === 401) {
+      notConnected = true;
+    } else if (packCompatibility(result.ok ? result.data : null, range).level !== 'incompatible') {
+      states.push(isStale(result.data.as_of, result.data.refresh) ? 'unknown' : result.data.cluster.state);
+    }
+  }
+  const state = CLUSTER_STATES.find(function (candidate) {
+    return states.includes(candidate);
+  }) || null;
+  let text = state || (notConnected ? 'not connected' : 'no pack can be read');
+  if (state && notConnected) {
+    text = state + ', some packs not connected';
+  }
+  return {state: state, notConnected: notConnected, text: text};
+}
+
+async function showClusterState(item, login) {
+  const status = item.querySelector('.webui-cluster-status');
+  const connect = item.querySelector('.webui-cluster-connect');
+  status.dataset.state = 'unknown';
+  status.textContent = login ? 'connecting...' : 'reading...';
+  const answer = await readCluster(item.dataset.url, login, document.body.dataset.compatibleBluebanquise);
+  status.dataset.state = answer.state || 'unknown';
+  status.textContent = answer.text;
+  connect.classList.toggle('is-hidden', !answer.notConnected);
+}
+
+const clusterSwitch = document.getElementById('cluster-switch');
+if (clusterSwitch) {
+  clusterSwitch.addEventListener('toggle', function () {
+    if (clusterSwitch.open) {
+      for (const item of clusterSwitch.querySelectorAll('.webui-cluster-item')) {
+        showClusterState(item, false);
+      }
+    }
+  });
+  for (const item of clusterSwitch.querySelectorAll('.webui-cluster-item')) {
+    item.querySelector('.webui-cluster-connect').addEventListener('click', function () {
+      showClusterState(item, true);
+    });
+  }
+}
+
+
+// The other clusters, under the packs: each one's federator, then its packs. A cluster the user is
+// not connected to is one row, pointing to Connect in the cluster list of the top bar.
 async function aboutClusters(clusters, range) {
   const rows = [];
   for (const cluster of clusters) {
     const packs = await clusterRead(cluster.url + 'cluster/api/packs', false);
     if (!packs.ok) {
       const reason = packs.status === 401
-        ? {level: 'warning', text: 'not connected: use Connect on the cluster overview'}
+        ? {level: 'warning', text: 'not connected: use Connect in the cluster list'}
         : {level: 'incompatible', text: packs.status === 0 ? 'does not answer, or does not allow this WebUI' : 'error ' + packs.status};
       rows.push(aboutRow(cluster.label, {}, reason));
       continue;
@@ -481,7 +552,7 @@ async function aboutClusters(clusters, range) {
     packs.data.packs.forEach(function (entry, index) {
       const answer = summaries[index];
       const compatibility = answer.status === 401
-        ? {level: 'warning', text: 'not connected: use Connect on the cluster overview'}
+        ? {level: 'warning', text: 'not connected: use Connect in the cluster list'}
         : packCompatibility(answer.ok ? answer.data : null, range);
       rows.push(aboutRow(cluster.label + ': ' + entry.label, answer.ok ? answer.data : {}, compatibility));
     });

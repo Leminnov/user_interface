@@ -228,7 +228,7 @@ def other_clusters():
 
 @app.route('/', methods=['GET'])
 def index_page():
-    return page('index.html', tiles=other_packs(), clusters=other_clusters())
+    return page('index.html', tiles=other_packs())
 
 
 @app.route('/packs', methods=['GET'])

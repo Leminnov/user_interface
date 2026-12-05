@@ -173,7 +173,10 @@ def test_cluster_list_in_the_top_bar(tmp_path, monkeypatch, path):
     assert [link['href'] for link in links] == ['../cluster/', 'https://mgmt2.example.com/webui/cluster/']
     assert links[0].get('aria-current') == 'page'
     texts = [text for text, chain in page.texts if inside(chain, 'ul', 'webui-cluster-list')]
-    assert texts == ['HPC 1', '(this cluster)', 'Peer cluster (mgmt2.example.com)']
+    assert texts == ['HPC 1', '(this cluster)', 'Peer cluster (mgmt2.example.com)', 'Connect']
+    # Each other cluster: its state (read when the list opens) and a Connect button, hidden until needed
+    items = [attrs for tag, attrs, chain in page.elements if tag == 'li' and 'webui-cluster-item' in attrs.get('class', '')]
+    assert [item['data-url'] for item in items] == ['https://mgmt2.example.com/webui/']
     # The cluster button comes before Display
     ids = [attrs.get('id') for tag, attrs, chain in page.elements if tag == 'details']
     assert ids == ['cluster-switch', 'display-settings', 'user-menu']

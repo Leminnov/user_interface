@@ -76,9 +76,10 @@ A viewer sees the overview and the cluster map, without links to host pages.
 
 ## Several clusters
 
-The overview can show other BlueBanquise clusters, each with its own management host, WebUI packs,
-users and BlueBanquise version: one card per cluster with its state, its packs, its versions and
-their compatibility, and a link to its own WebUI. Actions stay on each cluster's own pages.
+The WebUI can show other BlueBanquise clusters, each with its own management host, WebUI packs,
+users and BlueBanquise version: the cluster list of the top bar links to each one, and shows its
+state when opened; About lists their versions and compatibility. Actions stay on each cluster's
+own pages.
 
 The browser reads the other clusters directly, with the login it holds for each one: this
 federator holds no password and calls nothing. Two settings, one on each side:
@@ -109,17 +110,17 @@ Display: this cluster's name (`bluebanquise_webui_cluster_label`) and a list lin
 cluster's overview. As every page shows it, set `bluebanquise_webui_clusters` and
 `bluebanquise_webui_cluster_label` for all the packs (in the inventory, like `bluebanquise_webui_packs`).
 
-**Connect.** A card starts "not connected": browsers send a login to another address only when it
-asks for one, and the overview never makes a login window appear unasked. Connect on the card asks
-for it: the browser reuses the login of that cluster's WebUI if it is open in another tab, or shows
-its login window once. The card then fills in until the browser is closed. Firefox keeps logins
+**Connect.** A cluster starts "not connected" in the list: browsers send a login to another
+address only when it asks for one, and the WebUI never makes a login window appear unasked. Connect
+in the list asks for it: the browser reuses the login of that cluster's WebUI if it is open in
+another tab, or shows its login window once. Its state then shows until the browser is closed. Firefox keeps logins
 separate per site: for clusters on different domains, it asks the login once on the overview even
 if the other WebUI is open.
 
 **HTTPS.** If this WebUI is HTTPS, the other clusters must be too: a browser blocks HTTP reads from
 an HTTPS page (the role refuses such a cluster when `bluebanquise_webui_https_only` is set).
 
-**Compatibility.** A cluster whose packs speak another contract is shown, not used for states. A
+**Compatibility.** A pack of another cluster speaking another contract is not used for its state. A
 BlueBanquise version outside `bluebanquise_webui_compatible_bluebanquise` (default `>=3.0,<4.0`) is
 shown with a warning, and used. About lists every cluster and its packs with their versions.
 
@@ -233,7 +234,7 @@ To update Swagger UI (for example after a security release):
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |
-| `bluebanquise_webui_clusters` | `[]` | Other clusters: `name`, `label`, `url` (WebUI base address), for the overview cards and the cluster list of the top bar. Shared by all packs. See [Several clusters](#several-clusters) |
+| `bluebanquise_webui_clusters` | `[]` | Other clusters: `name`, `label`, `url` (WebUI base address), for the cluster list of the top bar and About. Shared by all packs. See [Several clusters](#several-clusters) |
 | `bluebanquise_webui_cluster_label` | `This cluster` | Name of this cluster in the cluster list of the top bar. Shared by all packs |
 | `bluebanquise_webui_allowed_origins` | `[]` | WebUI addresses (`scheme://host[:port]`) of other clusters allowed to read the summaries. Shared by all packs |
 | `bluebanquise_webui_compatible_bluebanquise` | `>=3.0,<4.0` | BlueBanquise core versions this WebUI supports, shown in About. Shared by all packs |

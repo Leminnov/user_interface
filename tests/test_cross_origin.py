@@ -141,13 +141,12 @@ def test_overview_without_clusters(federator):
     assert 'data-cluster=' not in page
 
 
-def test_overview_cluster_cards(federator):
-    federator.settings['clusters'] = [{'name': 'hpc2', 'label': 'HPC 2', 'url': 'https://mgmt2.example.com/webui'},
-                                      {'name': 'lab', 'label': 'Lab', 'url': 'http://10.0.0.9:8180/webui/'}]
+def test_overview_has_no_cluster_cards(federator):
+    """refine-overview: other clusters are in the cluster list of the top bar, not on the overview"""
+    federator.settings['clusters'] = [{'name': 'hpc2', 'label': 'HPC 2', 'url': 'https://mgmt2.example.com/webui'}]
     page = federator.app.test_client().get('/', headers=basic('view')).get_data(as_text=True)
-    assert 'Other clusters' in page
-    assert 'data-cluster="hpc2" data-label="HPC 2" data-url="https://mgmt2.example.com/webui/"' in page
-    assert 'data-cluster="lab" data-label="Lab" data-url="http://10.0.0.9:8180/webui/"' in page
+    assert 'data-cluster=' not in page and 'webui-cluster-card' not in page
+    assert '<li class="webui-cluster-item" data-url="https://mgmt2.example.com/webui/">' in page
 
 
 def test_demo_peer_settings():

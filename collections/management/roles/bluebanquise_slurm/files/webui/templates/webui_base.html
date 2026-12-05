@@ -84,7 +84,13 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
           <ul class="webui-cluster-list">
             <li><a href="../cluster/" aria-current="page" class="is-current">{{ cluster_label }} <span class="is-size-7">(this cluster)</span></a></li>
             {% for other in webui_clusters %}
-            <li><a href="{{ other.url if other.url.endswith('/') else other.url ~ '/' }}cluster/">{{ other.label }}</a></li>
+            {% set other_url = other.url if other.url.endswith('/') else other.url ~ '/' %}
+            <!-- State read when the list opens; Connect when the browser holds no login for it -->
+            <li class="webui-cluster-item" data-url="{{ other_url }}">
+              <a href="{{ other_url }}cluster/">{{ other.label }}</a>
+              <span class="webui-cluster-status" data-state="unknown"></span>
+              <button class="button is-small is-link is-hidden webui-cluster-connect" type="button" title="Use or ask for your login on {{ other.label }}">Connect</button>
+            </li>
             {% endfor %}
           </ul>
         </div>

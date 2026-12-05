@@ -23,25 +23,6 @@
 <p class="has-text-grey mb-5">No pack to show: list the packs in bluebanquise_webui_packs.</p>
 {% endif %}
 
-{% if clusters %}
-<!-- Other clusters (bluebanquise_webui_clusters), filled by loadClusters(): read by the browser
-     with the login it holds for each cluster. Connect asks the browser for that login. -->
-<h2 class="title is-4">Other clusters</h2>
-<div class="columns is-multiline">
-  {% for cluster in clusters %}
-  <div class="column is-one-third-desktop is-half-tablet">
-    <div class="box webui-pack-card webui-cluster-card" data-state="unknown" data-cluster="{{ cluster.name }}" data-label="{{ cluster.label }}" data-url="{{ cluster.url }}">
-      <p class="has-text-weight-bold mb-2"><a href="{{ cluster.url }}" target="_blank" rel="noopener">{{ cluster.label }}</a></p>
-      <p class="has-text-weight-semibold webui-cluster-state">loading</p>
-      <ul class="mt-2 webui-cluster-packs"></ul>
-      <p class="is-size-7 has-text-grey mt-2 webui-cluster-versions"></p>
-      <button class="button is-small is-link mt-3 is-hidden webui-cluster-connect" title="Use or ask for your login on {{ cluster.label }}">Connect</button>
-    </div>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-
 <!-- Cluster map: one box per function group, one tile per host of the inventory -->
 <div class="webui-toolbar">
   <div class="webui-toolbar-group">
@@ -214,112 +195,7 @@ async function loadOverview() {
 }
 
 
-// ─── other clusters ─────────────────────────────────────────────────────────────
-// Each card is read by the browser, with the login it holds for that cluster: each cluster checks
-// its own users and levels, and lists this WebUI in bluebanquise_webui_allowed_origins. Reads are
-// silent: without a login, the cluster answers 401 without asking for one, and the card offers
-// Connect. Connect makes its reads ask for the login (?login=1): the browser reuses a login it
-// holds for that cluster (opened in another tab), or shows its login window once (the following
-// reads reuse it). Every pack read asks, as a browser sends a login it holds without being asked
-// only below the path where it was asked (/webui/cluster/ is not /webui/slurm/). Later silent
-// reads carry the login until the browser is closed.
-
-// A cluster's state: its most important pack state. Unlike a host, an error of a cluster stands
-// out before its maintenance.
-const CLUSTER_STATES = ['error', 'maintenance', 'unknown', 'ok'];
-
-// One line per pack of a cluster. A warning the cluster's federator already shows (the same
-// BlueBanquise version: one deployment) is not repeated on each line.
-function packLine(label, result, range, states, clusterWarning) {
-  if (result.status === 401) {
-    return element('li', null, label + ': not connected');
-  }
-  const compatibility = packCompatibility(result.ok ? result.data : null, range);
-  let text = compatibility.text;
-  if (compatibility.level !== 'incompatible') {
-    const summary = result.data;
-    const stale = isStale(summary.as_of, summary.refresh);
-    states.push(stale ? 'unknown' : summary.cluster.state);
-    text = (stale ? 'old data (was ' + summary.cluster.state + ')' : summary.cluster.state) + ', ' + summary.cluster.text;
-    if (compatibility.level === 'warning' && compatibility.text !== clusterWarning) {
-      text = text + ' (' + COMPATIBILITY_SIGNS.warning + compatibility.text + ')';
-    }
-  }
-  return element('li', null, label + ': ' + text);
-}
-
-async function loadCluster(card, login) {
-  const base = card.dataset.url;
-  const range = document.body.dataset.compatibleBluebanquise;
-  const stateText = card.querySelector('.webui-cluster-state');
-  const list = card.querySelector('.webui-cluster-packs');
-  const versions = card.querySelector('.webui-cluster-versions');
-  const connect = card.querySelector('.webui-cluster-connect');
-
-  const packs = await clusterRead(base + 'cluster/api/packs', login);
-  if (!packs.ok) {
-    card.dataset.state = 'unknown';
-    list.replaceChildren();
-    versions.textContent = '';
-    connect.classList.toggle('is-hidden', packs.status !== 401);
-    if (packs.status === 401) {
-      stateText.textContent = 'not connected';
-    } else if (packs.status === 0) {
-      stateText.textContent = 'does not answer, or does not allow this WebUI (bluebanquise_webui_allowed_origins)';
-    } else {
-      stateText.textContent = 'error ' + packs.status;
-    }
-    return;
-  }
-  const results = await Promise.all(packs.data.packs.map(function (entry) {
-    return clusterRead(base + entry.name + '/api/summary', login);
-  }));
-  connect.classList.toggle('is-hidden', !results.some(function (result) {
-    return result.status === 401;
-  }));
-  const federator = packCompatibility(packs.data, range);
-  const states = [];
-  list.replaceChildren(...packs.data.packs.map(function (entry, index) {
-    return packLine(entry.label, results[index], range, states, federator.text);
-  }));
-  let state = 'unknown';
-  for (const candidate of CLUSTER_STATES) {
-    if (states.includes(candidate)) {
-      state = candidate;
-      break;
-    }
-  }
-  card.dataset.state = state;
-  if (states.length > 0) {
-    stateText.textContent = state;
-  } else if (!connect.classList.contains('is-hidden')) {
-    stateText.textContent = 'not connected';
-  } else {
-    stateText.textContent = 'no pack can be read';
-  }
-  versions.textContent = 'WebUI ' + (packs.data.collection || 'unknown') + ', BlueBanquise ' + (packs.data.bluebanquise || 'unknown')
-    + (federator.level === 'compatible' ? '' : ' (' + COMPATIBILITY_SIGNS[federator.level] + federator.text + ')');
-}
-
-function loadClusters() {
-  for (const card of document.querySelectorAll('.webui-cluster-card')) {
-    loadCluster(card, false);
-  }
-}
-
-for (const card of document.querySelectorAll('.webui-cluster-card')) {
-  card.querySelector('.webui-cluster-connect').addEventListener('click', function () {
-    card.querySelector('.webui-cluster-state').textContent = 'connecting...';
-    loadCluster(card, true);
-  });
-}
-
-
 loadOverview();
-loadClusters();
-setInterval(function () {
-  loadOverview();
-  loadClusters();
-}, REFRESH_SECONDS * 1000);
+setInterval(loadOverview, REFRESH_SECONDS * 1000);
 </script>
 {% endblock %}

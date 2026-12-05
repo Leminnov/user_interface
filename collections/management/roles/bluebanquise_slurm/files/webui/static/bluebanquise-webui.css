@@ -172,7 +172,54 @@
 }
 
 .webui-cluster-switch .webui-popover-panel {
-  width: 15rem;
+  width: 18rem;
+}
+
+/* Another cluster: its link, its state (dot and word, read when the list opens), Connect */
+.webui-cluster-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+.webui-cluster-item .webui-cluster-connect {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.webui-cluster-status {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.5rem 0.35rem;
+  font-size: 0.75rem;
+  color: var(--bulma-text-weak);
+}
+
+.webui-cluster-status:empty {
+  display: none;
+}
+
+.webui-cluster-status::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background-color: var(--webui-state-unknown);
+}
+
+.webui-cluster-status[data-state="ok"]::before {
+  background-color: var(--webui-state-ok);
+}
+
+.webui-cluster-status[data-state="error"]::before {
+  background-color: var(--webui-state-error);
+}
+
+.webui-cluster-status[data-state="maintenance"]::before {
+  background-color: var(--webui-state-maintenance);
 }
 
 .webui-cluster-list a {
