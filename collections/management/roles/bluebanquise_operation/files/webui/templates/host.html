@@ -164,7 +164,8 @@ async function loadJobs() {
   for (const job of data.jobs.slice(0, 10)) {
     const row = element('tr');
     const started = element('td');
-    const link = element('a', null, new Date(job.started * 1000).toLocaleString());
+    const link = element('a');
+    link.appendChild(timeElement(job.started));
     link.href = 'jobs/' + job.job;
     started.appendChild(link);
     row.appendChild(started);

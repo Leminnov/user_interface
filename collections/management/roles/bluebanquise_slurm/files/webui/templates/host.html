@@ -83,7 +83,7 @@ async function loadHost() {
   document.getElementById('host-reason-time').textContent = '';
   if (host.state !== 'ok') {
     document.getElementById('host-reason').textContent = host.reason;
-    document.getElementById('host-reason-time').textContent = host.reason_time;
+    document.getElementById('host-reason-time').replaceChildren(host.reason_time ? timeElement(host.reason_time) : '');
   }
   document.getElementById('host-partitions').textContent = host.partitions.join(', ');
 }
@@ -96,7 +96,8 @@ async function loadJobs() {
   for (const job of data.jobs.slice(0, 10)) {
     const row = element('tr');
     const started = element('td');
-    const link = element('a', null, new Date(job.started * 1000).toLocaleString());
+    const link = element('a');
+    link.appendChild(timeElement(job.started));
     link.href = 'jobs/' + job.job;
     started.appendChild(link);
     row.appendChild(started);

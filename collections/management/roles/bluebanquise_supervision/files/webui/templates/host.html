@@ -68,8 +68,8 @@ async function loadHost() {
 
   const maintenanceInfo = document.getElementById('maintenance-info');
   if (data.maintenance.active) {
-    maintenanceInfo.textContent = 'In maintenance since ' + data.maintenance.since + ' by ' +
-      data.maintenance.by + ': ' + data.maintenance.reason;
+    maintenanceInfo.replaceChildren('In maintenance since ', timeElement(data.maintenance.since),
+      ' by ' + data.maintenance.by + ': ' + data.maintenance.reason);
     maintenanceInfo.classList.remove('is-hidden');
   } else {
     maintenanceInfo.classList.add('is-hidden');
@@ -87,7 +87,9 @@ async function loadHost() {
   if (data.probes === null) {
     probeInfo.textContent = 'Never probed.';
   } else {
-    let text = data.probes.started + ' -> ' + data.probes.finished;
+    // The pass ends seconds after it starts: its end time, and how long it took
+    const seconds = Math.round((new Date(data.probes.finished) - new Date(data.probes.started)) / 1000);
+    let text = ', took ' + seconds + ' s';
     if (data.probes.request_id) {
       text = text + ' (on demand)';
     }
@@ -97,7 +99,7 @@ async function loadHost() {
         text = text + ': ' + data.probes.ssh_error;
       }
     }
-    probeInfo.textContent = text;
+    probeInfo.replaceChildren('Last pass ', timeElement(data.probes.finished), text);
     for (const name of Object.keys(data.probes.probes)) {
       probes.appendChild(probeBlock(name, data.probes.probes[name]));
     }
@@ -125,7 +127,10 @@ function probeBlock(name, result) {
     summary.appendChild(element('span', 'tag mr-2 is-success', 'OK'));
   }
   let text = name;
-  if (result.exit_code !== undefined) {
+  if (result.exit_code === null) {
+    // Skipped (SSH failed) or could not run: the output below says why
+    text = text + ' - did not run';
+  } else if (result.exit_code !== undefined) {
     text = text + ' - exit code ' + result.exit_code;
   }
   summary.appendChild(element('span', null, text + ', ' + result.duration + 's'));
@@ -156,7 +161,9 @@ function renderEvents(events) {
   for (const event of events.slice().reverse()) {
     const row = element('tr');
     row.appendChild(element('td', null, event.number));
-    row.appendChild(element('td', null, event.time));
+    const time = element('td');
+    time.appendChild(timeElement(event.time));
+    row.appendChild(time);
 
     let kindClass = 'tag';
     if (event.kind === 'Error') {
