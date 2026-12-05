@@ -16,8 +16,9 @@
 }
 
 /* Top bar, whole width, always visible: BlueBanquise on the left, the session on the right. It never
-   wraps: on a narrow screen the brand shrinks first, then the user name (ellipsis), so the mode
-   and Log out buttons always fit. */
+   wraps. Only the brand shrinks (ellipsis): the session keeps its width, with the user name
+   limited to 12rem (6rem on a phone) and cut with an ellipsis beyond, so the session always fits,
+   even at 390px. */
 .webui-topbar {
   position: sticky;
   top: 0;
@@ -40,25 +41,24 @@
 }
 
 .webui-session {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.webui-session .tag,
-.webui-session .button {
-  flex-shrink: 0;
-}
-
 .webui-user {
-  min-width: 0;
   max-width: 12rem;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+@media screen and (max-width: 480px) {
+  .webui-user {
+    max-width: 6rem;
+  }
 }
 
 .webui-menu {

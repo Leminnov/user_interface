@@ -41,9 +41,12 @@ behavior change and no JavaScript change.
   becomes `top: var(--webui-topbar-height); height: calc(100vh - var(--webui-topbar-height))`, and
   `#notifications` moves to `top: calc(var(--webui-topbar-height) + 1rem)`. One value to change if
   the bar grows.
-- **Narrow screens:** the bar does not wrap. The user name is truncated with an ellipsis
-  (`max-width` and `text-overflow`), and the brand text is the first thing allowed to shrink, so
-  the mode and Log out buttons always fit. Checked at 390 px.
+- **Narrow screens:** the bar does not wrap. Only the brand shrinks (with an ellipsis). The
+  session keeps its width (`flex: 0 0 auto`), and its user name is capped at 12rem (6rem under
+  480 px) and cut with an ellipsis beyond, so the session fits even at 390 px.
+  - First implemented with both sides shrinking, weighted toward the brand: a sub-pixel share
+    still fell on the session and cut "admin" into "ad…" at 390 px. Found with the screenshots.
+  - Checked at 390 px in Chromium, and at 500 px in Firefox (its smallest headless window).
 - **Same ids, same order:** the controls keep `id="logout"`, `id="theme-toggle"` and the two icon
   ids, so `bluebanquise-webui.js` keeps working unchanged. The pack name and version stay at the
   bottom of the menu.
