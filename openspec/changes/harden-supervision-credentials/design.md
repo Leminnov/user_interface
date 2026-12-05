@@ -39,24 +39,37 @@ and no behavior change for inventories that set nothing new.
   - `off`: unchanged options;
   - `accept-new`: `StrictHostKeyChecking=accept-new`, `UserKnownHostsFile=<home>/.ssh/known_hosts`;
   - `strict`: `StrictHostKeyChecking=yes`, `UserKnownHostsFile=<admin file>`.
-  The three modes keep `BatchMode=yes`, so a key prompt can never hang a probe.
+  The three modes keep `BatchMode=yes`, so a key prompt can never hang a probe. In `accept-new`
+  and `strict`, ssh also gets `HostKeyAlias=<supervised host>`: keys are stored and looked up
+  under the inventory host name, even when ssh_config rewrites it (the `ssh_client` role can set
+  `Hostname %h-<network>`). Without the alias, `forget-host-key c001` would miss a key stored as
+  `c001-ice1-1`; the end-to-end test found this. In `strict`, the admin's file therefore lists
+  keys under inventory host names. The mode and file are validated by `common.ssh_host_key_mode()`
+  in the daemon, which refuses to start on an invalid value, and by `tasks/checks.yml` in the
+  role. Missing settings (a file rendered by an older role) mean `off`.
   Alternative rejected: relying on the system `ssh_config`, which the `ssh_client` role may set to
   `no` cluster-wide.
 - **Clear failure on a changed key.** When the gate's stderr contains `REMOTE HOST
   IDENTIFICATION HAS CHANGED` or `Host key verification failed`, the `ssh` probe message names
   the fix (`forget-host-key`). Today the gate runs with `LogLevel=ERROR`, which still prints these
   messages.
-- **forget-host-key runs `ssh-keygen -R <host> -f <known_hosts>` as the supervision user**
-  (`runuser -u`), so the file keeps its owner. It also removes the `<host>`, short-name and IP
-  entries that ssh stores. Then it writes a `Note` event, using the same admin-name logic as
-  `ack` and `note` (`SUDO_USER`).
+- **forget-host-key runs `ssh-keygen -R <host> -f <known_hosts>` after the CLI has switched to
+  the supervision user** (`common.drop_privileges()`, as every CLI command does), so the file
+  keeps its owner and no `runuser` is needed. With `HostKeyAlias`, the single entry per host is
+  its inventory name, hashed or not. Then it writes a `Note` event, using the same admin-name
+  logic as `ack` and `note` (`SUDO_USER`). The probe result gains an `ssh_error` field (the last
+  ssh error line, plus the fix for a refused key), shown by `bluebanquise-supervision show` and
+  the WebUI host page.
 - **IPMI: copy the bluebanquise_power approach.** Use `-E` and pass a copy of `os.environ` with
   `IPMI_PASSWORD`. `timeout` passes the environment to `ipmitool`. Error output includes stderr
   only, never the command.
 - **Redfish CA:** the role copies nothing. The variable is a path already on the management host
-  and goes into the settings file. `check_bmc` passes `verify=<path>`, and keeps calling
+  (absolute, checked by `tasks/checks.yml`). It goes into the `bmc` entry of each host in
+  `hosts.yml`, the only file `check_bmc` reads, not into the settings file, which also leaves
+  room for a per-host CA later. `check_bmc` passes `verify=<path>`, and keeps calling
   `disable_warnings()` only when no path is set. A TLS error happens before any request is sent,
-  so credentials never leave the host.
+  so credentials never leave the host. `check_bmc` then exits at once with `CRITICAL`, instead of
+  listing one error per Redfish collection.
 - **Sudo entries:** normalize each entry in the template (`string` → `{command, runas: root}`)
   and write `<user> ALL=(<runas>) NOPASSWD: <command>`. An `assert` task checks full paths and
   allowed `runas` characters. A `debug` task prints the warning for broad entries.

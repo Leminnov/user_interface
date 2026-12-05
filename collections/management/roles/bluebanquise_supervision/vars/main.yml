@@ -13,6 +13,18 @@ bluebanquise_supervision_hosts_data_path: /var/lib/bluebanquise-supervision/clus
 bluebanquise_supervision_requests_path: /var/lib/bluebanquise-supervision/requests
 bluebanquise_supervision_jobs_path: /var/lib/bluebanquise-supervision/jobs
 bluebanquise_supervision_ssh_key_path: /var/lib/bluebanquise-supervision/.ssh/id_ed25519
+# Host keys stored by the accept-new mode
+bluebanquise_supervision_ssh_accept_new_known_hosts: /var/lib/bluebanquise-supervision/.ssh/known_hosts
+
+# SSH host key checking mode, as a string: an unquoted off in the inventory is read by YAML as
+# false. Any other value is kept as written, and refused by tasks/checks.yml if invalid.
+bluebanquise_supervision_ssh_host_key_mode: >-
+  {{ 'off' if (bluebanquise_supervision_ssh_host_key_checking is boolean and not bluebanquise_supervision_ssh_host_key_checking)
+  else bluebanquise_supervision_ssh_host_key_checking | string }}
+# known_hosts file of that mode, empty when off
+bluebanquise_supervision_ssh_known_hosts: >-
+  {{ bluebanquise_supervision_ssh_accept_new_known_hosts if bluebanquise_supervision_ssh_host_key_mode == 'accept-new'
+  else (bluebanquise_supervision_ssh_known_hosts_file | default('') if bluebanquise_supervision_ssh_host_key_mode == 'strict' else '') }}
 bluebanquise_supervision_conf_path: /etc/bluebanquise/bluebanquise-supervision
 bluebanquise_supervision_lib_path: /usr/lib/bluebanquise/bluebanquise-supervision
 

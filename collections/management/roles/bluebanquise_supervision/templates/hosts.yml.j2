@@ -46,7 +46,8 @@ hosts:
             'protocol': host_bmc_auth['protocol'],
             'system_id': host_bmc_auth['system_id'] | default(none),
             'user': host_bmc_auth['user'] | string,
-            'password': host_bmc_auth['password'] | string
+            'password': host_bmc_auth['password'] | string,
+            'ca_bundle': bluebanquise_supervision_bmc_ca_bundle | default(none)
         } %}
         {% set host_data = host_data | combine({'bmc': bmc}) %}
       {% endif %}

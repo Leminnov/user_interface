@@ -1,7 +1,12 @@
 #### Blue Banquise file ####
 ## {{ ansible_managed }}
-# Commands bluebanquise-supervision daemons may run as root (actions, like a Slurm drain).
+# Commands bluebanquise-supervision daemons may run with sudo (actions, like a Slurm drain), and
+# the user each one runs as (root when not given).
 
-{% for command in bluebanquise_supervision_sudoers_commands %}
-{{ bluebanquise_supervision_user }} ALL=(root) NOPASSWD: {{ command }}
+{% for entry in bluebanquise_supervision_sudoers_commands %}
+{%   if entry is string %}
+{{ bluebanquise_supervision_user }} ALL=(root) NOPASSWD: {{ entry }}
+{%   else %}
+{{ bluebanquise_supervision_user }} ALL=({{ entry['runas'] | default('root') }}) NOPASSWD: {{ entry['command'] }}
+{%   endif %}
 {% endfor %}

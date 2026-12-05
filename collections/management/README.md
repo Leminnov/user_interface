@@ -73,4 +73,5 @@ python3 -m pytest
 
 The unit tests (`tests/`) load each pack daemon from its role, with the `lib` folder of that role,
 and cover the checks that protect Slurm, the BMCs and the files: users and levels, JSON writes,
-audit lines, nodesets, Slurm reasons, the Slurm node wrapper, job ids and the drift check.
+audit lines, nodesets, Slurm reasons, the Slurm node wrapper, job ids, the drift check, SSH host
+keys of the supervision probes, BMC credentials and the documented drain action.

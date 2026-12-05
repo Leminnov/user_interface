@@ -52,6 +52,32 @@ os_admin_ssh_keys:
 
 The remote user needs passwordless sudo: probes read the kernel log, SMART data, etc.
 
+#### SSH host keys
+
+`bluebanquise_supervision_ssh_host_key_checking` sets how probes check the SSH host key of each
+host. This key holds root access to every supervised host, so checking host keys stops a machine
+on the management network from impersonating a host and receiving the probes' root sessions.
+
+| Mode | Behavior | After a host is reinstalled |
+|------|----------|-----------------------------|
+| `"off"` (default) | Keys are neither checked nor stored, as in previous versions | Nothing to do |
+| `accept-new` | The key is stored at first contact, in `/var/lib/bluebanquise-supervision/.ssh/known_hosts`; a different key is refused | The `ssh` probe fails with `Host key verification failed. (host key changed: ...)`; run `bluebanquise-supervision forget-host-key <nodeset>` |
+| `strict` | Only keys listed in `bluebanquise_supervision_ssh_known_hosts_file` are accepted | Update that file |
+
+Quote `"off"`: unquoted, YAML reads it as `false` (the role accepts it anyway). Keys are stored
+and looked up under the inventory host name (`HostKeyAlias`), even when ssh_config rewrites it
+(`Hostname %h-<network>` of the `ssh_client` role). In `strict` mode, list keys in the file
+under these names:
+
+```yaml
+bluebanquise_supervision_ssh_host_key_checking: accept-new
+```
+
+```
+# After reinstalling c001 to c004, in accept-new mode
+sudo bluebanquise-supervision forget-host-key c[001-004]
+```
+
 ### 2. Define what to check
 
 Checks are defined per Ansible group (any group: `fn_`, `hw_`, `os_`, or custom), in
@@ -66,7 +92,7 @@ bluebanquise_supervision_checks:
       ssh_check_dmesg_errors: crit
       ssh_check_services: "sshd,slurmd"
     actions:
-      on_fail: 'sudo /usr/bin/scontrol update nodename=$SUPERVISION_HOST state=drain reason="supervision: $SUPERVISION_PROBES"'
+      on_fail: 'sudo -n -u slurm /usr/lib/bluebanquise/bluebanquise-slurm/bluebanquise-slurm-node drain "$SUPERVISION_HOST" "supervision: $SUPERVISION_PROBES"'
   hw_supermicro_X11:
     probes:
       check_bmc:
@@ -187,6 +213,18 @@ checks sensors (`ipmitool sdr elist`) and recent critical SEL entries. For Redfi
 health of every System and Chassis found, and recent Critical/Warning log entries. Redfish needs
 the Python `requests` module, shipped in `bluebanquise-venv` 1.2.2 and later.
 
+The IPMI password is given to `ipmitool` through the `IPMI_PASSWORD` environment variable
+(`ipmitool -E`), never on its command line, which every local user can read with `ps`. Redfish
+certificates are not checked by default (BMCs nearly always use self-signed certificates, same as
+`bluebanquise_power`). To check them, give the CA that signed them:
+
+```yaml
+bluebanquise_supervision_bmc_ca_bundle: /etc/pki/bmc-ca.pem
+```
+
+A BMC whose certificate this CA did not sign then makes `check_bmc` fail at once with
+`CRITICAL: certificate verification of BMC ... failed`, before any credentials are sent.
+
 ### How a probe pass works
 
 1. **SSH gate**: a cheap `ssh host true`, if the host has `ssh_` probes or the drift check. If it
@@ -266,12 +304,28 @@ text:
 * `SUPERVISION_HOST`: the host name
 * `SUPERVISION_PROBES`: failed probes, comma separated (`ssh` and `drift` included)
 
-To use sudo in an action, allow the exact command (full path) in the inventory:
+To use sudo in an action, allow the exact command (full path) in the inventory, and the user it
+runs as (`runas`, root when not given: a plain string entry also runs as root):
 
 ```yaml
 bluebanquise_supervision_sudoers_commands:
-  - /usr/bin/scontrol
+  - command: /usr/lib/bluebanquise/bluebanquise-slurm/bluebanquise-slurm-node
+    runas: slurm
 ```
+
+To drain a failed node in Slurm, use the node wrapper of the `bluebanquise_slurm` role, run as the
+SlurmUser (`slurm` by default), as in the example above: it can only drain or resume one node
+listed by `sinfo`, with a one-line reason. The `bluebanquise_slurm` role must be applied on the
+same host. Do not allow `/usr/bin/scontrol`: as root, or as the SlurmUser, it can set a whole
+partition down or cancel every job. The role warns about `scontrol`, shells, and root commands
+outside `/usr/lib/bluebanquise/`.
+
+```yaml
+actions:
+  on_fail: 'sudo -n -u slurm /usr/lib/bluebanquise/bluebanquise-slurm/bluebanquise-slurm-node drain "$SUPERVISION_HOST" "supervision: $SUPERVISION_PROBES"'
+```
+
+The node gets the reason `supervision: <failed probes>` (for example `supervision: ssh,check_bmc`).
 
 ## Command line tool
 
@@ -287,6 +341,7 @@ bluebanquise-supervision ack c001 replaced the faulty disk
 bluebanquise-supervision maintenance start c001 DIMM swap
 bluebanquise-supervision maintenance stop c001 DIMM replaced
 bluebanquise-supervision note c001 fan is noisy, to watch
+bluebanquise-supervision forget-host-key c[001-004]           # after a reinstall, accept-new mode only
 bluebanquise-supervision hash-password
 ```
 
@@ -435,9 +490,15 @@ are done under a per-host lock, so the daemons and the command line tool can wor
   hardened the same way, so that actions can use sudo.
 * The remote user (`bluebanquise` by default) has passwordless sudo on hosts: the private key of
   `bluebanquise-supervision` gives root access to supervised hosts. Keep the management host safe.
-* SSH host keys are not checked nor stored (hosts are reinstalled often, and a changed key must not
-  stop the supervision): keep supervision on a trusted management network.
+* SSH host keys are not checked nor stored by default (hosts are reinstalled often, and a changed
+  key must not stop the supervision): anyone able to answer for a host on the management network
+  gets the probes and their root session. Keep supervision on a trusted management network, or set
+  `bluebanquise_supervision_ssh_host_key_checking` to `accept-new` or `strict` (see
+  [SSH host keys](#ssh-host-keys)).
 * `hosts.yml` holds BMC credentials: readable by root and the `bluebanquise-supervision` group only.
+  `check_bmc` passes the IPMI password in the environment of `ipmitool`, readable by the same user
+  and root only, never on a command line. Redfish certificates are checked only when
+  `bluebanquise_supervision_bmc_ca_bundle` is set.
 * `/etc/bluebanquise/webui/users.yml` holds the password hashes of WebUI users: readable by root
   and the `bluebanquise-webui` group only, whose members are the daemon users of the WebUI packs.
 * Each log call of the daemons is one line in the journal: new lines and other control characters
@@ -452,6 +513,9 @@ are done under a per-host lock, so the daemons and the command line tool can wor
 |----------|---------|-------------|
 | `bluebanquise_supervision_checks` | `{}` | What to check, per group, see above |
 | `bluebanquise_supervision_ssh_username` | `bluebanquise` | Default remote user |
+| `bluebanquise_supervision_ssh_host_key_checking` | `"off"` | SSH host keys of hosts: `"off"`, `accept-new` or `strict`, see [SSH host keys](#ssh-host-keys) |
+| `bluebanquise_supervision_ssh_known_hosts_file` | not set | known_hosts file (absolute path) of the `strict` mode, keys listed under inventory host names |
+| `bluebanquise_supervision_bmc_ca_bundle` | not set | CA bundle (absolute path) checking the certificates of Redfish BMCs; not set: not checked |
 | `bluebanquise_supervision_loop_interval` | `1800` | Seconds between two regular probe passes of all hosts |
 | `bluebanquise_supervision_thread_pool_size` | `100` | Hosts probed in parallel |
 | `bluebanquise_supervision_ssh_gate_timeout` | `10` | SSH connection timeout (seconds) |
@@ -462,7 +526,7 @@ are done under a per-host lock, so the daemons and the command line tool can wor
 | `bluebanquise_webui_packs` | this pack only | Packs of the WebUI left menu: `name`, `label`. Shared by all packs |
 | `bluebanquise_supervision_exporter_bind` / `_exporter_port` | `127.0.0.1` / `9810` | Prometheus exporter address |
 | `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` (`viewer`, `operator`, `admin`). Shared by all packs |
-| `bluebanquise_supervision_sudoers_commands` | `[]` | Commands the daemons user may run with sudo |
+| `bluebanquise_supervision_sudoers_commands` | `[]` | Commands the daemons user may run with sudo: full paths (as root), or `command` and `runas`, see [Actions](#actions) |
 | `bluebanquise_supervision_log_level` | `INFO` | Daemons log level |
 | `bluebanquise_supervision_enable_services` | `bb_enable_services`, else `true` | Enable services at boot |
 | `bluebanquise_supervision_start_services` | `bb_start_services`, else `true` | Start (and restart on change) services |

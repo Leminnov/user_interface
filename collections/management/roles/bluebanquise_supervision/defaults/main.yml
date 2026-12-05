@@ -12,11 +12,26 @@
 #       check_bmc:
 #       ssh_check_disk_smart: /dev/sda
 #     actions:
-#       on_fail: 'sudo scontrol update nodename=$SUPERVISION_HOST state=drain reason="supervision: $SUPERVISION_PROBES"'
+#       on_fail: 'sudo -n -u slurm /usr/lib/bluebanquise/bluebanquise-slurm/bluebanquise-slurm-node drain "$SUPERVISION_HOST" "supervision: $SUPERVISION_PROBES"'
 bluebanquise_supervision_checks: {}
 
 # Remote user the probes connect as, when no group of the host sets ssh.username.
 bluebanquise_supervision_ssh_username: bluebanquise
+
+# How probes check the SSH host keys of hosts (quote "off": unquoted, YAML reads it as false):
+#   off         not checked nor stored (hosts are reinstalled often): anyone able to answer for a
+#               host on the management network gets the probes, and their root SSH session
+#   accept-new  stored at first contact, in the known_hosts of the bluebanquise-supervision user;
+#               a changed key fails the ssh probe until "bluebanquise-supervision forget-host-key"
+#   strict      only keys listed in bluebanquise_supervision_ssh_known_hosts_file are accepted
+bluebanquise_supervision_ssh_host_key_checking: "off"
+# known_hosts file (absolute path, on the management host) used by the strict mode
+# bluebanquise_supervision_ssh_known_hosts_file: /etc/ssh/ssh_known_hosts
+
+# CA bundle (absolute path, on the management host) checking the TLS certificates of Redfish BMCs
+# (check_bmc probe). Not set: certificates are not checked, as BMCs nearly always use
+# self-signed certificates (same as bluebanquise-power).
+# bluebanquise_supervision_bmc_ca_bundle: /etc/pki/bmc-ca.pem
 
 # Probe daemon
 bluebanquise_supervision_loop_interval: 1800
@@ -50,10 +65,13 @@ bluebanquise_supervision_api_port: 8091
 bluebanquise_supervision_exporter_bind: 127.0.0.1
 bluebanquise_supervision_exporter_port: 9810
 
-# Commands the daemons user may run with sudo, without password (full paths). For example, to let
-# an on_fail action drain a node in Slurm:
+# Commands the daemons user may run with sudo, without password: a full path (run as root), or
+# command (full path) and runas (user). For example, to let an on_fail action drain a node in
+# Slurm with the node wrapper of the bluebanquise_slurm role (on the same host), which can only
+# drain or resume one Slurm node, never scontrol as root:
 # bluebanquise_supervision_sudoers_commands:
-#   - /usr/bin/scontrol
+#   - command: /usr/lib/bluebanquise/bluebanquise-slurm/bluebanquise-slurm-node
+#     runas: slurm
 bluebanquise_supervision_sudoers_commands: []
 
 bluebanquise_supervision_log_level: INFO
