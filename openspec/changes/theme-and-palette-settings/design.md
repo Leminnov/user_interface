@@ -54,6 +54,19 @@ and counts, which always come with a word.
   `repeating-linear-gradient(45deg, ...)` dark stripes over the orange, so legends and maps show
   it the same way.
 
+## As implemented
+
+- As designed. The palette panel is 240px wide and sits inside the window at 390px.
+- Measured in Chromium from the computed colors (32/32 checks): colour-blind worst pair 35.0
+  (standard 15.2); states on the cards 3.16:1 to 6.01:1 (light) and 3.01:1 to 5.74:1 (dark); row
+  text 4.82:1 to 6.01:1 (colour-blind) and 5.02:1 to 8.83:1 (standard). System follows a live
+  system change on a pack page and on the API explorer; Light and Dark survive a reload; a theme
+  saved by the earlier moon/sun button still applies; the panel opens with Enter, radio buttons
+  change with the arrows, Escape closes it and gives the focus back to the button.
+- Left as designed: the count numbers above the maps keep the Bulma colors (green, red, blue) in
+  the colour-blind palette. They always come with their label, but next to an orange and blue map
+  they look inconsistent; making them follow the palette is a small follow-up if wanted.
+
 ## Risks / Trade-offs
 
 - [The theme takes two clicks instead of one] → The panel also holds the palette, and System
