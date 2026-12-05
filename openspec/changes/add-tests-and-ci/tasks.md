@@ -22,7 +22,7 @@
 
 ## 4. CI workflow
 
-- [ ] 4.1 Add `.github/workflows/ci.yml` with jobs `lint`, `duplicated-files` and `unit-tests` (Python 3.9 and 3.13), triggered on `pull_request` and `push` to `main`. Verify with `actionlint`, then (after the user approves a push) with a green run on the branch.
+- [x] 4.1 Add `.github/workflows/ci.yml` with jobs `lint`, `duplicated-files` and `unit-tests` (Python 3.9 and 3.13), triggered on `pull_request` and `push` to `main`. Verify with `actionlint`, then (after the user approves a push) with a green run on the branch.
 - [x] 4.2 Prove each gate can fail. Locally, or on a throwaway branch pushed only with the user's approval, add a flake8 finding, a drifted duplicated file and a failing assertion. Verify each makes its own job fail, then delete the branch.
 
 ## 5. Documentation
