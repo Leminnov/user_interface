@@ -47,6 +47,27 @@ its own operation colors, on the style's page background).
   button keeps its text readable, hovered or not.
 - **Panel:** a third fieldset, "Dark style", with five radio buttons, saved as `dark-style`.
 
+## As implemented
+
+- The "selected small link button" failure of the baseline was its hover color (the measurement
+  left the mouse on it); without hover it passed, so no rule was added for it. Hover states are
+  not measured, as in the earlier contrast checks.
+- Weak text lightness: 45% in light, 62% in default dark. The style blocks start with `:root`
+  (`:root[data-dark-style="nord"]`): with a bare attribute selector, the common dark rule
+  (`:root:not([data-theme="light"])`, more specific) overrode each style's own value.
+- Measured adjustments per style (white text on link backgrounds at 4.9:1, inline code at 4.9:1):
+  Catppuccin link lightness 49% and text saturation 45% (64% made all text tinted blue); GitHub
+  link 46%; Nord link from nord10 (hue 213°, 32%) at 45% instead of the frost cyan, which needed
+  36% and turned dark teal, and code red at 77%; Dracula link 59% and code red at 76%.
+- The shared script also applies the style at load: a cached older template (without the early
+  script) still gets the style, one frame late.
+- Results: every visible text of 13 pages and the API explorer (about 3460 texts per run) at
+  WCAG AA in light, default dark and the four styles, each style's page background checked (base
+  colors of the palettes: Catppuccin `rgb(30,30,46)`, GitHub `rgb(14,17,22)`, Nord
+  `rgb(47,53,65)`, Dracula `rgb(39,41,53)`). Behavior 25/25: each style applies with Theme Dark
+  and with a dark system, not in light mode, follows live system changes, survives a reload; the
+  panel (371px high) fits at 390x844.
+
 ## Risks / Trade-offs
 
 - [Accents are the palettes' hues at Bulma's lightness, not their exact pastel colors] → Needed

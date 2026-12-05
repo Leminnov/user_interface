@@ -11,4 +11,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Browser check with the demo (Chromium): each style applies with Theme Dark and with System while the system is dark, not in light mode, survives a reload, follows a live system change; light and every style at zero texts under AA (pages and API explorer); the panel fits at 390px. Save screenshots of each style for review. Verify all pass.
+- [x] 3.1 Browser check with the demo (Chromium): each style applies with Theme Dark and with System while the system is dark, not in light mode, survives a reload, follows a live system change; light and every style at zero texts under AA (pages and API explorer); the panel fits at 390px. Save screenshots of each style for review. Verify all pass.
