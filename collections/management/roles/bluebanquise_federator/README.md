@@ -38,7 +38,9 @@ on the host before this role (the role checks it). The daemon itself listens on 
 
 The packs of the left menu, the tiles of the overview and the rows of the packs page all come from
 one inventory variable, shared by all WebUI packs. Set it once, for example in
-`group_vars/all`. The federator is the entry named `cluster`, written first by convention:
+`group_vars/all`. The federator is the entry named `cluster`, written first by convention. The
+order of the list is the order of the menu, the cards, About and the API explorer; the recommended
+one is supervision, operation, then slurm:
 
 ```yaml
 bluebanquise_webui_packs:
@@ -46,6 +48,10 @@ bluebanquise_webui_packs:
     label: Cluster overview
   - name: supervision
     label: Supervision
+  - name: operation
+    label: Operation
+  - name: slurm
+    label: Slurm
 ```
 
 When not set, the menu shows only the federator, and the overview has no tile.

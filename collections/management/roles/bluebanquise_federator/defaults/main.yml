@@ -5,13 +5,18 @@ bluebanquise_federator_api_port: 8090
 
 # Packs of the left menu, and of the tiles of the federator. Shared by all WebUI packs of the
 # bluebanquise.management collection: set it once in the inventory, for example in
-# group_vars/all. The federator is the entry named cluster, written first by convention. When
-# not set, the menu shows only the federator, without any tile.
+# group_vars/all. The federator is the entry named cluster, written first by convention; the order
+# of the list is the order of the menu and the cards (recommended: supervision, operation, slurm).
+# When not set, the menu shows only the federator, without any tile.
 # bluebanquise_webui_packs:
 #   - name: cluster             # URL is /webui/<name>/
 #     label: Cluster overview
 #   - name: supervision
 #     label: Supervision
+#   - name: operation
+#     label: Operation
+#   - name: slurm
+#     label: Slurm
 
 # WebUI users, shared by all WebUI packs: set them once in the inventory, for example in
 # group_vars/all (preferably in an Ansible vault). Levels: viewer (cluster overview and packs

@@ -102,8 +102,11 @@ def test_user_and_level_in_the_session(demo, user, level):
 def test_menu_keeps_packs_and_version(demo, path):
     page = parse(demo, path)
     menu_texts = [text for text, chain in page.texts if inside(chain, 'aside', 'webui-menu')]
-    for label in ('Packs', 'Cluster overview', 'Supervision', 'Slurm', 'Operation'):
+    for label in ('Packs', 'Cluster overview', 'Supervision', 'Operation', 'Slurm'):
         assert label in menu_texts, label
+    # The recommended order of the demo: supervision, operation, then Slurm
+    packs = [text for text in menu_texts if text in ('Supervision', 'Operation', 'Slurm')]
+    assert packs == ['Supervision', 'Operation', 'Slurm']
     assert any(text.endswith(' demo') for text in menu_texts)
     brand = [(text, chain) for text, chain in page.texts if inside(chain, 'span', 'webui-brand-text')]
     assert ''.join(text for text, chain in brand) == 'BlueBanquise'

@@ -3,8 +3,8 @@
 webui_demo.py: a local demo of the BlueBanquise WebUI, to evaluate it in a browser. Never on a
 real cluster: the users and passwords below are public.
 
-It runs the four real pack daemons of collections/management (federator, supervision, slurm,
-operation) from this repository, on one address as Apache does on a management host, with demo
+It runs the four real pack daemons of collections/management (federator, supervision, operation,
+slurm) from this repository, on one address as Apache does on a management host, with demo
 data written to a folder: about ten hosts in various states (maintenance, SSH error, BMC error,
 drained and down nodes, events, console logs). No worker or probe daemon runs: jobs asked from the
 pages stay "running". The demo keeps the times its data was read current, as workers do, so pages
@@ -52,8 +52,9 @@ PACKS = [
     ('bluebanquise_slurm', 'bluebanquise-slurm-api', 'slurm'),
     ('bluebanquise_operation', 'bluebanquise-operation-api', 'operation'),
 ]
+# In the recommended order: the overview, then supervision, operation and Slurm
 MENU = [{'name': 'cluster', 'label': 'Cluster overview'}, {'name': 'supervision', 'label': 'Supervision'},
-        {'name': 'slurm', 'label': 'Slurm'}, {'name': 'operation', 'label': 'Operation'}]
+        {'name': 'operation', 'label': 'Operation'}, {'name': 'slurm', 'label': 'Slurm'}]
 USERS = [('admin', 'admin'), ('op', 'operator'), ('view', 'viewer')]
 
 COMPUTE = ['c{:03d}'.format(number) for number in range(1, 9)]

@@ -7,7 +7,7 @@
 
 ## 2. Order
 
-- [ ] 2.1 Demo menu, federator README example and commented defaults in the order cluster, supervision, operation, slurm. Verify the tests pass.
+- [x] 2.1 Demo menu, federator README example and commented defaults in the order cluster, supervision, operation, slurm. Verify the tests pass.
 
 ## 3. Verification
 
