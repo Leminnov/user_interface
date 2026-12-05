@@ -2,8 +2,8 @@
 
 ## 1. Shared helper
 
-- [ ] 1.1 Add `timeText(value)` and `timeElement(value)` to `bluebanquise-webui.js` (federator copy, then the three others), as in design.md. Verify the duplicated files check passes.
-- [ ] 1.2 Browser test of the helper (Chromium, fixed `Date.now`, `TZ=Europe/Paris` and `TZ=America/New_York`): epoch number, ISO with offset, Slurm time without offset (not shifted), today versus another day, `<time>` with `datetime` and `title`. Verify all pass.
+- [x] 1.1 Add `timeText(value)` and `timeElement(value)` to `bluebanquise-webui.js` (federator copy, then the three others), as in design.md. Verify the duplicated files check passes.
+- [x] 1.2 Browser test of the helper (Chromium, fixed `Date.now`, `TZ=Europe/Paris` and `TZ=America/New_York`): epoch number, ISO with offset, Slurm time without offset (not shifted), today versus another day, `<time>` with `datetime` and `title`. Verify all pass.
 
 ## 2. Pages
 

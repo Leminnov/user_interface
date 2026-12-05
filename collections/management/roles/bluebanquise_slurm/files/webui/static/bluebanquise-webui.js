@@ -146,6 +146,58 @@ function ageText(asOf) {
 }
 
 
+// ─── times ──────────────────────────────────────────────────────────────────────
+// Every time on the pages is shown the same way: in the browser's local time and language, the
+// time alone when today, with the date otherwise, then its age: "19:02 (8 min ago)". The exact
+// value is in the tooltip and in the datetime attribute of a <time> element.
+// value: seconds since 1970 (number), or an ISO string. An ISO string with an offset
+// (2026-11-05T10:15:00+01:00, supervision) is converted to local time. Without an offset
+// (2026-12-05T10:00:00, Slurm reason times, local time of the management host) it is shown as
+// written, never shifted: JavaScript reads such a string as a local time.
+
+function parseTime(value) {
+  if (typeof value === 'number') {
+    const date = new Date(value * 1000);
+    return {date: date, iso: isNaN(date) ? String(value) : date.toISOString(), noOffset: false};
+  }
+  const text = String(value);
+  return {date: new Date(text), iso: text, noOffset: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)};
+}
+
+function timeText(value) {
+  const time = parseTime(value);
+  if (isNaN(time.date)) {
+    return String(value);
+  }
+  const now = new Date(Date.now());
+  const options = {hour: '2-digit', minute: '2-digit'};
+  if (time.date.toDateString() !== now.toDateString()) {
+    options.day = 'numeric';
+    options.month = 'short';
+    if (time.date.getFullYear() !== now.getFullYear()) {
+      options.year = 'numeric';
+    }
+  }
+  const shown = new Intl.DateTimeFormat(undefined, options).format(time.date);
+  // A time ahead of the browser's clock (a Slurm time from a management host in another time
+  // zone): no age rather than a wrong "0 s ago"
+  if (time.date.getTime() > now.getTime() + 60000) {
+    return shown;
+  }
+  return shown + ' (' + ageText(time.date.getTime() / 1000) + ')';
+}
+
+// A <time> element showing timeText(value), built with textContent only (never HTML)
+function timeElement(value) {
+  const time = parseTime(value);
+  const node = document.createElement('time');
+  node.textContent = timeText(value);
+  node.dateTime = time.iso;
+  node.title = time.noOffset ? time.iso + ' (time of the management host)' : time.iso;
+  return node;
+}
+
+
 // Show a message in the top right corner. type: is-success, is-danger, is-warning, is-info.
 // Success messages close after 5 seconds, others after 15 seconds.
 function showNotification(type, message) {
