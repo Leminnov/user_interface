@@ -141,6 +141,8 @@ def test_display_settings(demo, path):
     radios = [(attrs['name'], attrs['value']) for tag, attrs, chain in page.elements
               if tag == 'input' and attrs.get('type') == 'radio' and inside(chain, 'details', 'webui-settings')]
     assert radios == [('webui-theme', 'system'), ('webui-theme', 'light'), ('webui-theme', 'dark'),
+                      ('webui-light-style', 'default'), ('webui-light-style', 'catppuccin-latte'), ('webui-light-style', 'github-light'),
+                      ('webui-light-style', 'nord-light'), ('webui-light-style', 'solarized-light'),
                       ('webui-dark-style', 'default'), ('webui-dark-style', 'catppuccin-mocha'), ('webui-dark-style', 'github-dark'),
                       ('webui-dark-style', 'nord'), ('webui-dark-style', 'dracula'),
                       ('webui-palette', 'standard'), ('webui-palette', 'colorblind')]

@@ -2,7 +2,7 @@
 
 ## 1. Setting
 
-- [ ] 1.1 `webui_base.html` (federator copy, then the three others): the "Light style" fieldset and the early script; `bluebanquise-webui.js`: `applyStyles()` for both style kinds, saved choice shown. Update `tests/test_webui_layout.py`. Verify the duplicated files check and unit tests pass.
+- [x] 1.1 `webui_base.html` (federator copy, then the three others): the "Light style" fieldset and the early script; `bluebanquise-webui.js`: `applyStyles()` for both style kinds, saved choice shown. Update `tests/test_webui_layout.py`. Verify the duplicated files check and unit tests pass.
 
 ## 2. Styles
 

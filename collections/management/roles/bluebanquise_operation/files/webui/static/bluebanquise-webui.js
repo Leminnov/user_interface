@@ -268,6 +268,8 @@ function saveSetting(name, value) {
 // applied early by a small script in the <head> of webui_base.html:
 //   - theme: system (default: Bulma follows the system theme, no data-theme), light or dark
 //     (data-theme on <html>);
+//   - light style: default, or a palette (data-light-style on <html>, set only while the page
+//     is light);
 //   - dark style: default, or a palette (data-dark-style on <html>, set only while the page is
 //     dark, so one CSS block per style serves both forced and system dark);
 //   - state colors: standard (default) or colorblind (data-palette="colorblind" on <html>, read by
@@ -294,20 +296,28 @@ function applyTheme(choice) {
   }
 }
 
-const DARK_STYLES = ['default', 'catppuccin-mocha', 'github-dark', 'nord', 'dracula'];
+const STYLES = {
+  dark: ['default', 'catppuccin-mocha', 'github-dark', 'nord', 'dracula'],
+  light: ['default', 'catppuccin-latte', 'github-light', 'nord-light', 'solarized-light'],
+};
 
-function savedDarkStyle() {
-  const style = savedSetting('dark-style');
-  return DARK_STYLES.includes(style) ? style : 'default';
+// The saved style of a theme (light or dark), default when none or unknown
+function savedStyle(theme) {
+  const style = savedSetting(theme + '-style');
+  return STYLES[theme].includes(style) ? style : 'default';
 }
 
-// Called whenever the theme, the dark style or the system theme changes
-function applyDarkStyle() {
-  const style = savedDarkStyle();
-  if (currentTheme() === 'dark' && style !== 'default') {
-    document.documentElement.setAttribute('data-dark-style', style);
-  } else {
-    document.documentElement.removeAttribute('data-dark-style');
+// Called whenever the theme, a style or the system theme changes: the style of the theme shown
+// now is set, the other one removed
+function applyStyles() {
+  const shown = currentTheme();
+  for (const theme of ['light', 'dark']) {
+    const style = savedStyle(theme);
+    if (theme === shown && style !== 'default') {
+      document.documentElement.setAttribute('data-' + theme + '-style', style);
+    } else {
+      document.documentElement.removeAttribute('data-' + theme + '-style');
+    }
   }
 }
 
@@ -326,7 +336,8 @@ function showDisplaySettings() {
   const theme = ['light', 'dark'].includes(savedSetting('theme')) ? savedSetting('theme') : 'system';
   const palette = savedSetting('palette') === 'colorblind' ? 'colorblind' : 'standard';
   displaySettings.querySelector('input[name="webui-theme"][value="' + theme + '"]').checked = true;
-  displaySettings.querySelector('input[name="webui-dark-style"][value="' + savedDarkStyle() + '"]').checked = true;
+  displaySettings.querySelector('input[name="webui-light-style"][value="' + savedStyle('light') + '"]').checked = true;
+  displaySettings.querySelector('input[name="webui-dark-style"][value="' + savedStyle('dark') + '"]').checked = true;
   displaySettings.querySelector('input[name="webui-palette"][value="' + palette + '"]').checked = true;
 }
 
@@ -335,10 +346,10 @@ displaySettings.addEventListener('change', function (event) {
   if (event.target.name === 'webui-theme') {
     applyTheme(event.target.value);
     saveSetting('theme', event.target.value);
-    applyDarkStyle();
-  } else if (event.target.name === 'webui-dark-style') {
-    saveSetting('dark-style', event.target.value);
-    applyDarkStyle();
+    applyStyles();
+  } else if (event.target.name === 'webui-light-style' || event.target.name === 'webui-dark-style') {
+    saveSetting(event.target.name.replace('webui-', ''), event.target.value);
+    applyStyles();
   } else if (event.target.name === 'webui-palette') {
     applyPalette(event.target.value);
     saveSetting('palette', event.target.value);
@@ -346,8 +357,8 @@ displaySettings.addEventListener('change', function (event) {
 });
 
 showDisplaySettings();
-applyDarkStyle();
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyDarkStyle);
+applyStyles();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyStyles);
 
 
 // ─── menus of the top bar ───────────────────────────────────────────────────────

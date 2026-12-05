@@ -45,7 +45,7 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
   <script>
     // Apply the display settings (Display button of the top bar) before the page is drawn. Theme:
     // light or dark forces it, anything else (system, nothing saved) follows the system. The dark
-    // style is set only while the page is dark.
+    // style is set only while the page is dark, the light style only while it is light.
     try {
       const theme = localStorage.getItem('theme');
       if (theme === 'light' || theme === 'dark') {
@@ -53,8 +53,12 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
       }
       const darkStyle = localStorage.getItem('dark-style');
       const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const lightStyle = localStorage.getItem('light-style');
       if (dark && darkStyle && darkStyle !== 'default') {
         document.documentElement.setAttribute('data-dark-style', darkStyle);
+      }
+      if (!dark && lightStyle && lightStyle !== 'default') {
+        document.documentElement.setAttribute('data-light-style', lightStyle);
       }
       if (localStorage.getItem('palette') === 'colorblind') {
         document.documentElement.setAttribute('data-palette', 'colorblind');
@@ -107,6 +111,14 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
             <label class="radio"><input type="radio" name="webui-theme" value="system"> System</label>
             <label class="radio"><input type="radio" name="webui-theme" value="light"> Light</label>
             <label class="radio"><input type="radio" name="webui-theme" value="dark"> Dark</label>
+          </fieldset>
+          <fieldset>
+            <legend>Light style</legend>
+            <label class="radio"><input type="radio" name="webui-light-style" value="default"> Default</label>
+            <label class="radio"><input type="radio" name="webui-light-style" value="catppuccin-latte"> Catppuccin Latte</label>
+            <label class="radio"><input type="radio" name="webui-light-style" value="github-light"> GitHub Light</label>
+            <label class="radio"><input type="radio" name="webui-light-style" value="nord-light"> Nord Light</label>
+            <label class="radio"><input type="radio" name="webui-light-style" value="solarized-light"> Solarized Light</label>
           </fieldset>
           <fieldset>
             <legend>Dark style</legend>
