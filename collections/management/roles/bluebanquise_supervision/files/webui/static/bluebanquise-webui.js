@@ -252,9 +252,15 @@ function saveSetting(name, value) {
 }
 
 
-// ─── dark mode ──────────────────────────────────────────────────────────────────
-// Bulma follows the system theme by default. The moon/sun button forces the other one, saved in
-// the browser, and applied early by a small script in the <head> of webui_base.html.
+// ─── display settings ───────────────────────────────────────────────────────────
+// The Display button of the top bar opens a panel with two settings, saved in the browser and
+// applied early by a small script in the <head> of webui_base.html:
+//   - theme: system (default: Bulma follows the system theme, no data-theme), light or dark
+//     (data-theme on <html>);
+//   - state colors: standard (default) or colorblind (data-palette="colorblind" on <html>, read by
+//     bluebanquise-webui.css).
+
+// The theme shown now: the forced one, or the system one
 
 function currentTheme() {
   const forced = document.documentElement.getAttribute('data-theme');
@@ -267,25 +273,57 @@ function currentTheme() {
   return 'light';
 }
 
-function showThemeIcon() {
-  // In dark mode show the sun (switch to light), in light mode the moon (switch to dark)
-  const dark = currentTheme() === 'dark';
-  document.getElementById('icon-sun').classList.toggle('is-hidden', !dark);
-  document.getElementById('icon-moon').classList.toggle('is-hidden', dark);
-}
-
-function switchTheme() {
-  let theme = 'dark';
-  if (currentTheme() === 'dark') {
-    theme = 'light';
+function applyTheme(choice) {
+  if (choice === 'light' || choice === 'dark') {
+    document.documentElement.setAttribute('data-theme', choice);
+  } else {
+    document.documentElement.removeAttribute('data-theme');
   }
-  document.documentElement.setAttribute('data-theme', theme);
-  saveSetting('theme', theme);
-  showThemeIcon();
 }
 
-showThemeIcon();
-document.getElementById('theme-toggle').addEventListener('click', switchTheme);
+function applyPalette(choice) {
+  if (choice === 'colorblind') {
+    document.documentElement.setAttribute('data-palette', 'colorblind');
+  } else {
+    document.documentElement.removeAttribute('data-palette');
+  }
+}
+
+const displaySettings = document.getElementById('display-settings');
+
+// Check the radio buttons of the saved choices
+function showDisplaySettings() {
+  const theme = ['light', 'dark'].includes(savedSetting('theme')) ? savedSetting('theme') : 'system';
+  const palette = savedSetting('palette') === 'colorblind' ? 'colorblind' : 'standard';
+  displaySettings.querySelector('input[name="webui-theme"][value="' + theme + '"]').checked = true;
+  displaySettings.querySelector('input[name="webui-palette"][value="' + palette + '"]').checked = true;
+}
+
+// A choice applies at once and is saved
+displaySettings.addEventListener('change', function (event) {
+  if (event.target.name === 'webui-theme') {
+    applyTheme(event.target.value);
+    saveSetting('theme', event.target.value);
+  } else if (event.target.name === 'webui-palette') {
+    applyPalette(event.target.value);
+    saveSetting('palette', event.target.value);
+  }
+});
+
+// The panel closes on a click outside it, and on Escape (focus back on the button)
+document.addEventListener('click', function (event) {
+  if (displaySettings.open && !displaySettings.contains(event.target)) {
+    displaySettings.open = false;
+  }
+});
+document.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape' && displaySettings.open) {
+    displaySettings.open = false;
+    displaySettings.querySelector('summary').focus();
+  }
+});
+
+showDisplaySettings();
 
 
 // ─── log out ────────────────────────────────────────────────────────────────────

@@ -80,7 +80,7 @@ def parse(demo, path, user='op'):
 @pytest.mark.parametrize('path', PAGES)
 def test_session_controls_in_the_top_bar(demo, path):
     page = parse(demo, path)
-    for control in ('logout', 'theme-toggle', 'icon-moon', 'icon-sun'):
+    for control in ('logout', 'display-settings'):
         assert len(page.ids[control]) == 1, control
         chain = page.ids[control][0]
         assert inside(chain, 'header', 'webui-topbar') and inside(chain, 'nav', 'webui-session'), control
@@ -90,7 +90,8 @@ def test_session_controls_in_the_top_bar(demo, path):
 @pytest.mark.parametrize('user, level', [('op', 'operator'), ('admin', 'admin')])
 def test_user_and_level_in_the_session(demo, user, level):
     page = parse(demo, '/webui/slurm/', user)
-    session_texts = [text for text, chain in page.texts if inside(chain, 'nav', 'webui-session')]
+    session_texts = [text for text, chain in page.texts
+                     if inside(chain, 'nav', 'webui-session') and not inside(chain, 'details', 'webui-settings')]
     assert session_texts[:3] == [user, level, 'Log out']
     menu_texts = [text for text, chain in page.texts if inside(chain, 'aside', 'webui-menu')]
     assert user not in menu_texts and level not in menu_texts and 'Session' not in menu_texts
@@ -125,3 +126,16 @@ def test_logo_and_favicon(demo, path):
 def test_viewer_sees_the_top_bar_on_the_explorer(demo):
     page = parse(demo, '/webui/cluster/api-docs', 'view')
     assert inside(page.ids['logout'][0], 'header', 'webui-topbar')
+
+
+@pytest.mark.parametrize('path', PAGES)
+def test_display_settings(demo, path):
+    """specs/webui-display-settings: the theme (System, Light, Dark) and state colors (Standard,
+    Colour-blind safe) are radio buttons of the Display panel, in the top bar"""
+    page = parse(demo, path)
+    radios = [(attrs['name'], attrs['value']) for tag, attrs, chain in page.elements
+              if tag == 'input' and attrs.get('type') == 'radio' and inside(chain, 'details', 'webui-settings')]
+    assert radios == [('webui-theme', 'system'), ('webui-theme', 'light'), ('webui-theme', 'dark'),
+                      ('webui-palette', 'standard'), ('webui-palette', 'colorblind')]
+    summary = [attrs for tag, attrs, chain in page.elements if tag == 'summary' and inside(chain, 'details', 'webui-settings')]
+    assert len(summary) == 1 and summary[0].get('aria-label') == 'Display settings'

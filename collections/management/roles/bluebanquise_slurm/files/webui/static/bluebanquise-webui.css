@@ -84,6 +84,53 @@
   gap: 0.5rem;
 }
 
+/* Display settings: a button opening a small panel under the top bar, right-aligned so that it
+   stays inside the window on a phone */
+.webui-settings {
+  position: relative;
+}
+
+.webui-settings > summary {
+  list-style: none;
+}
+
+.webui-settings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.webui-settings-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 40;
+  width: 13rem;
+  margin: 0;
+  padding: 1rem;
+}
+
+.webui-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.webui-settings fieldset + fieldset {
+  margin-top: 0.75rem;
+}
+
+.webui-settings legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.webui-settings .radio {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.25rem 0;
+}
+
 .webui-user {
   max-width: 12rem;
   overflow: hidden;

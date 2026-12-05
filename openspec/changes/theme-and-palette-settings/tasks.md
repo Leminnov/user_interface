@@ -2,7 +2,7 @@
 
 ## 1. Settings
 
-- [ ] 1.1 `webui_base.html` (federator copy, then the three others): the Display button and panel (Theme: System, Light, Dark; State colors: Standard, Colour-blind safe) in place of the moon/sun button, and the early script applying both settings. `bluebanquise-webui.js`: apply and save on change, show the saved choices, close on Escape and outside click. `bluebanquise-webui.css`: panel style. Update `tests/test_webui_layout.py`. Verify the duplicated files check and the unit tests pass.
+- [x] 1.1 `webui_base.html` (federator copy, then the three others): the Display button and panel (Theme: System, Light, Dark; State colors: Standard, Colour-blind safe) in place of the moon/sun button, and the early script applying both settings. `bluebanquise-webui.js`: apply and save on change, show the saved choices, close on Escape and outside click. `bluebanquise-webui.css`: panel style. Update `tests/test_webui_layout.py`. Verify the duplicated files check and the unit tests pass.
 
 ## 2. Palette
 

@@ -39,10 +39,15 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
   <link rel="stylesheet" href="static/bulma.min.css">
   <link rel="stylesheet" href="static/bluebanquise-webui.css">
   <script>
-    // Apply the theme chosen with the moon/sun button before the page is drawn
+    // Apply the display settings (Display button of the top bar) before the page is drawn. Theme:
+    // light or dark forces it, anything else (system, nothing saved) follows the system.
     try {
-      if (localStorage.getItem('theme')) {
-        document.documentElement.setAttribute('data-theme', localStorage.getItem('theme'));
+      const theme = localStorage.getItem('theme');
+      if (theme === 'light' || theme === 'dark') {
+        document.documentElement.setAttribute('data-theme', theme);
+      }
+      if (localStorage.getItem('palette') === 'colorblind') {
+        document.documentElement.setAttribute('data-palette', 'colorblind');
       }
     } catch (error) {
     }
@@ -56,10 +61,25 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
     <nav class="webui-session" aria-label="Session">
       <span class="webui-user" title="{{ user }}">{{ user }}</span>
       <span class="tag">{{ level }}</span>
-      <button class="button is-small" id="theme-toggle" title="Switch dark / light mode" aria-label="Switch dark / light mode">
-        <svg id="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        <svg id="icon-sun" class="is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-      </button>
+      <!-- Display settings, saved in the browser: theme and state colors -->
+      <details class="webui-settings" id="display-settings">
+        <summary class="button is-small" title="Display: theme and state colors" aria-label="Display settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+        </summary>
+        <div class="webui-settings-panel box">
+          <fieldset>
+            <legend>Theme</legend>
+            <label class="radio"><input type="radio" name="webui-theme" value="system"> System</label>
+            <label class="radio"><input type="radio" name="webui-theme" value="light"> Light</label>
+            <label class="radio"><input type="radio" name="webui-theme" value="dark"> Dark</label>
+          </fieldset>
+          <fieldset>
+            <legend>State colors</legend>
+            <label class="radio"><input type="radio" name="webui-palette" value="standard"> Standard</label>
+            <label class="radio"><input type="radio" name="webui-palette" value="colorblind"> Colour-blind safe</label>
+          </fieldset>
+        </div>
+      </details>
       <button class="button is-small" id="logout" title="Log out of every WebUI pack. If the login window does not show up, close the browser." aria-label="Log out">Log out</button>
     </nav>
   </header>
