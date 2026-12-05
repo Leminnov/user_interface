@@ -110,6 +110,12 @@ WebUI.
 
 ## REST API
 
+The API is described in OpenAPI 3.1 by [files/openapi.yaml](files/openapi.yaml), installed with the
+pack and served at `GET /webui/operation/api/openapi.yaml` (viewer level). Browse and try it in the
+API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its level in
+`x-bluebanquise-level`. A client can be generated from it, for example with
+`openapi-python-client generate --path openapi.yaml`.
+
 Routes below are relative to `http://<management host>/webui/operation/`. All of them need HTTP
 basic authentication. POST requests must be JSON (`Content-Type: application/json`).
 

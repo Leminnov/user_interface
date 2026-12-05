@@ -29,6 +29,25 @@ servers:
 security:
   - basicAuth: []
 paths:
+  /api/openapi.yaml:
+    get:
+      operationId: get_openapi
+      x-bluebanquise-level: viewer
+      summary: This OpenAPI description
+      responses:
+        '200':
+          description: This document, as installed with the pack.
+          content:
+            application/yaml:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: The description is not installed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /api/summary:
     get:
       operationId: get_summary

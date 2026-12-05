@@ -172,6 +172,15 @@
     directory_mode: '0755'
   notify: service <|> Restart bluebanquise-federator
 
+# Served by the daemon at GET /api/openapi.yaml, read at each request: no restart needed
+- name: "copy <|> Copy OpenAPI description"
+  ansible.builtin.copy:
+    src: openapi.yaml
+    dest: "{{ bluebanquise_federator_lib_path }}/openapi.yaml"
+    owner: root
+    group: root
+    mode: '0644'
+
 - name: "copy <|> Copy daemon"
   ansible.builtin.copy:
     src: bluebanquise-federator

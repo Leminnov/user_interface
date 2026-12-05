@@ -10,7 +10,7 @@ only serves the pages, and the hosts of the inventory (written by the role in ho
 Served by waitress (production WSGI server). Every request needs HTTP basic authentication, and
 the level given to each route in ROUTE_LEVELS (webui_auth.py, users of bluebanquise_webui_users).
 
-REST API (JSON):
+REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml):
   GET /api/hosts          hosts of the inventory, with their function group (for the cluster map)
   GET /api/hosts/<host>   inventory facts of a host: groups, network interfaces
 
@@ -30,7 +30,7 @@ import re
 import sys
 
 import yaml
-from flask import Flask, g, jsonify, render_template, send_from_directory
+from flask import Flask, Response, g, jsonify, render_template, send_from_directory
 from waitress import serve
 
 sys.path.insert(0, '/usr/lib/bluebanquise/bluebanquise-federator/lib')
@@ -49,6 +49,7 @@ hosts = None
 # its function. A route missing here is refused to everyone.
 ROUTE_LEVELS = {
     # REST API
+    'get_openapi': 'viewer',
     'get_hosts': 'viewer',
     'get_host': 'operator',
     # WebUI
@@ -128,6 +129,19 @@ def get_host(hostname):
     answer = {'host': hostname}
     answer.update(hosts[hostname])
     return jsonify(answer)
+
+
+@app.route('/api/openapi.yaml', methods=['GET'])
+def get_openapi():
+    """OpenAPI description of this REST API (files/openapi.yaml of the role), read at each request
+    so that an upgrade needs no restart."""
+    path = settings.get('openapi_file', '/usr/lib/bluebanquise/bluebanquise-federator/openapi.yaml')
+    try:
+        with open(path, 'r') as f:
+            text = f.read()
+    except OSError as e:
+        return error('No OpenAPI description: {}'.format(e), 404)
+    return Response(text, mimetype='application/yaml')
 
 
 # ─── WebUI ──────────────────────────────────────────────────────────────────────

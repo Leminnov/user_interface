@@ -15,8 +15,8 @@
 
 ## 3. Serving the descriptions
 
-- [ ] 3.1 Add the `get_openapi` route (`GET /api/openapi.yaml`, level `viewer`, `application/yaml`, file read at each request) to the four daemons. Each role installs `files/openapi.yaml` to `<lib_path>/openapi.yaml`, mode 0644, and gives its path in the settings. Verify with unit tests: 200 and YAML for a viewer, 401 without login, and the served file parses with relative `servers`.
-- [ ] 3.2 Point each pack README "REST API" section to `GET /api/openapi.yaml` and the explorer, and add a variable row if one is added. Verify the README links resolve.
+- [x] 3.1 Add the `get_openapi` route (`GET /api/openapi.yaml`, level `viewer`, `application/yaml`, file read at each request) to the four daemons. Each role installs `files/openapi.yaml` to `<lib_path>/openapi.yaml`, mode 0644, and gives its path in the settings. Verify with unit tests: 200 and YAML for a viewer, 401 without login, and the served file parses with relative `servers`.
+- [x] 3.2 Point each pack README "REST API" section to `GET /api/openapi.yaml` and the explorer, and add a variable row if one is added. Verify the README links resolve.
 
 ## 4. Response validation
 

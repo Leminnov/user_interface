@@ -9,6 +9,8 @@ state_file: {{ bluebanquise_slurm_home }}/state.yml
 jobs_path: {{ bluebanquise_slurm_jobs_path }}
 requests_path: {{ bluebanquise_slurm_requests_path }}
 webui_path: {{ bluebanquise_slurm_lib_path }}/webui
+# OpenAPI description of the REST API, served at GET /api/openapi.yaml
+openapi_file: {{ bluebanquise_slurm_lib_path }}/openapi.yaml
 
 node_command: {{ bluebanquise_slurm_node_command }}
 slurm_user: {{ bluebanquise_slurm_slurm_user }}

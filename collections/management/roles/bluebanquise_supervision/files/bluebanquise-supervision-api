@@ -6,7 +6,7 @@ Served by waitress (production WSGI server). Every request needs HTTP basic auth
 the level given to each route in ROUTE_LEVELS (webui_auth.py, users of bluebanquise_webui_users).
 Every write action writes an AUDIT line in the journal.
 
-REST API (JSON):
+REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml):
   GET    /api/summary                     state of the cluster and of every host (federator contract)
   GET    /api/hosts                       state of all hosts, and counts per state
   GET    /api/hosts/<host>                state, maintenance and last probe results of a host
@@ -42,7 +42,7 @@ import time
 import unicodedata
 from datetime import datetime
 
-from flask import Flask, g, jsonify, render_template, request, send_from_directory
+from flask import Flask, Response, g, jsonify, render_template, request, send_from_directory
 from waitress import serve
 
 sys.path.insert(0, '/usr/lib/bluebanquise/bluebanquise-supervision/lib')
@@ -70,6 +70,7 @@ STATES = ['error', 'unknown', 'ok', 'maintenance']
 # its function. A route missing here is refused to everyone.
 ROUTE_LEVELS = {
     # REST API
+    'get_openapi': 'viewer',
     'get_summary': 'viewer',
     'get_hosts': 'operator',
     'get_host': 'operator',
@@ -287,6 +288,19 @@ def post_host_note(hostname):
         return error('A text is needed (one line of text, at most {} characters)'.format(MAX_TEXT), 400)
     ok, message = common.add_note(settings, hostname, g.user['name'], text)
     return result('note', hostname, ok, message, text)
+
+
+@app.route('/api/openapi.yaml', methods=['GET'])
+def get_openapi():
+    """OpenAPI description of this REST API (files/openapi.yaml of the role), read at each request
+    so that an upgrade needs no restart."""
+    path = settings.get('openapi_file', '/usr/lib/bluebanquise/bluebanquise-supervision/openapi.yaml')
+    try:
+        with open(path, 'r') as f:
+            text = f.read()
+    except OSError as e:
+        return error('No OpenAPI description: {}'.format(e), 404)
+    return Response(text, mimetype='application/yaml')
 
 
 # ─── WebUI ──────────────────────────────────────────────────────────────────────
