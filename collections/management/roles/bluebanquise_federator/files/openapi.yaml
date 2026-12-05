@@ -1,0 +1,144 @@
+# OpenAPI description of the REST API of the federator WebUI pack (bluebanquise-federator).
+# Checked against the daemon by resources/workflow/check_openapi.py, and against its real answers
+# by the unit tests (tests/). Served by the daemon at GET /api/openapi.yaml.
+openapi: 3.1.0
+info:
+  title: BlueBanquise WebUI - federator pack
+  version: 1.0.0
+  description: |
+    Cluster overview, the entry point of the BlueBanquise WebUI packs. The federator holds no
+    data: its pages call the API of each pack from the browser. This API gives the hosts of the
+    inventory, for the cluster map and the host pages.
+
+    **Login**: HTTP Basic, with a user of `bluebanquise_webui_users`, shared by every pack. Each
+    operation needs at least the level given by `x-bluebanquise-level` (`viewer`, `operator`,
+    `admin`). Too many failed logins from one address give `429` for a while. The Log out button of
+    the pages sends the reserved user `logout` with the `X-BlueBanquise-Logout: 1` header, and gets
+    `200 {"message": "Logged out"}` from any route: it is not an operation of this API.
+  license:
+    name: MIT
+servers:
+  # Relative to this document (<prefix>/api/openapi.yaml): the pack prefix, /webui/cluster/
+  - url: ..
+security:
+  - basicAuth: []
+paths:
+  /api/hosts:
+    get:
+      operationId: get_hosts
+      x-bluebanquise-level: viewer
+      summary: Hosts of the inventory
+      description: Every host of the inventory and its function group, for the cluster map.
+      responses:
+        '200':
+          description: Hosts, sorted by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hosts]
+                properties:
+                  hosts:
+                    type: array
+                    items:
+                      type: object
+                      required: [host, group]
+                      properties:
+                        host: {type: string, examples: [c001]}
+                        group:
+                          type: string
+                          description: First fn_ group of the host, or none.
+                          examples: [fn_compute]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host
+      x-bluebanquise-level: operator
+      summary: Inventory facts of a host
+      responses:
+        '200':
+          description: Groups and network interfaces of the host.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [host, group, groups, network_interfaces]
+                properties:
+                  host: {type: string, examples: [c001]}
+                  group: {type: string, examples: [fn_compute]}
+                  groups:
+                    type: array
+                    items: {type: string}
+                    examples: [[equipment_typeC, fn_compute, os_el9]]
+                  network_interfaces:
+                    type: array
+                    items:
+                      type: object
+                      required: [interface, ip4, network]
+                      properties:
+                        interface: {type: string, examples: [eno1]}
+                        ip4: {type: string, description: Empty when not set., examples: [10.10.3.1]}
+                        network: {type: string, description: Empty when not set., examples: [net-1]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: A WebUI user (bluebanquise_webui_users), shared by every pack.
+  parameters:
+    Hostname:
+      name: hostname
+      in: path
+      required: true
+      schema: {type: string}
+      examples:
+        host:
+          value: c001
+  headers:
+    RetryAfter:
+      description: Seconds to wait before the next try.
+      schema: {type: integer, minimum: 1}
+    WWWAuthenticate:
+      description: Always Basic realm="BlueBanquise".
+      schema: {type: string}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, description: What went wrong, for a person.}
+  responses:
+    Unauthorized:
+      description: >-
+        No user, unknown user, wrong password, or the user logout: the browser shows its login
+        window.
+      headers:
+        WWW-Authenticate: {$ref: '#/components/headers/WWWAuthenticate'}
+      content:
+        text/html:
+          schema: {type: string}
+    Forbidden:
+      description: The user has not the level of the operation.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: No such host, or no such job.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    TooManyRequests:
+      description: Too many failed logins from this client address. No password was checked.
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}

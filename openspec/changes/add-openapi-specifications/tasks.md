@@ -8,10 +8,10 @@
 
 ## 2. Pack descriptions
 
-- [ ] 2.1 Write `bluebanquise_federator/files/openapi.yaml` (2 operations, plus `get_openapi`): `servers: [{url: ".."}]`, `basicAuth`, shared error responses, `x-bluebanquise-level`. Verify that `check_openapi.py` reports no problem for the federator.
-- [ ] 2.2 Write `bluebanquise_slurm/files/openapi.yaml` (8 operations plus `get_openapi`), including the federator contract schemas and the `drained` extension (`allOf`), and the 202, 409 and 415 answers of drain and resume. Verify that the check reports no problem for slurm.
-- [ ] 2.3 Write `bluebanquise_operation/files/openapi.yaml` (10 operations plus `get_openapi`), with the same federator schemas (the `power` extension), the console offsets and the job log. Verify that the check reports no problem for operation, and that the federator schemas are identical to slurm's.
-- [ ] 2.4 Write `bluebanquise_supervision/files/openapi.yaml` (11 operations plus `get_openapi`), with the same federator schemas, events, probe jobs, acknowledge, maintenance POST and DELETE, and notes. Verify that `check_openapi.py` passes for all four packs.
+- [x] 2.1 Write `bluebanquise_federator/files/openapi.yaml` (2 operations, plus `get_openapi`): `servers: [{url: ".."}]`, `basicAuth`, shared error responses, `x-bluebanquise-level`. Verify that `check_openapi.py` reports no problem for the federator.
+- [x] 2.2 Write `bluebanquise_slurm/files/openapi.yaml` (8 operations plus `get_openapi`), including the federator contract schemas and the `drained` extension (`allOf`), and the 202, 409 and 415 answers of drain and resume. Verify that the check reports no problem for slurm.
+- [x] 2.3 Write `bluebanquise_operation/files/openapi.yaml` (10 operations plus `get_openapi`), with the same federator schemas (the `power` extension), the console offsets and the job log. Verify that the check reports no problem for operation, and that the federator schemas are identical to slurm's.
+- [x] 2.4 Write `bluebanquise_supervision/files/openapi.yaml` (11 operations plus `get_openapi`), with the same federator schemas, events, probe jobs, acknowledge, maintenance POST and DELETE, and notes. Verify that `check_openapi.py` passes for all four packs.
 
 ## 3. Serving the descriptions
 

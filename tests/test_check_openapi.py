@@ -144,7 +144,7 @@ def test_route_without_level_in_daemon(pack):
 
 @pytest.mark.parametrize('operation_id, message', [
     ('postDrain', 'not snake_case'),
-    ('drain_nodes', 'is not the endpoint post_drain'),
+    ('drain_nodes', 'is not post_drain (the endpoint)'),
     ('get_summary', 'also used by'),
 ])
 def test_bad_operation_id(pack, operation_id, message):
@@ -208,3 +208,15 @@ def test_pack_without_contract_is_not_compared():
     del no_contract['paths']['/api/summary']
     del no_contract['components']['schemas']
     assert check_openapi.check_shared({'federator': no_contract, 'slurm': SPEC}) == []
+
+
+def test_endpoint_with_several_methods(pack):
+    source = DAEMON.replace("@app.route('/api/drain', methods=['POST'])", "@app.route('/api/drain', methods=['POST', 'DELETE'])")
+    description = copy.deepcopy(SPEC)
+    description['paths']['/api/drain'] = {'post': operation('post_drain_post', 'operator'),
+                                          'delete': operation('post_drain_delete', 'operator')}
+    problems, _ = pack(source=source, description=description)
+    assert problems == []
+    description['paths']['/api/drain']['delete']['operationId'] = 'post_drain'
+    problems, _ = pack(source=source, description=description)
+    assert problems == ['test: DELETE /api/drain: operationId post_drain is not post_drain_delete (the endpoint and the method)']

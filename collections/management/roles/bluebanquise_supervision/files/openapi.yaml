@@ -1,0 +1,523 @@
+# OpenAPI description of the REST API of the supervision WebUI pack (bluebanquise-supervision-api).
+# Checked against the daemon by resources/workflow/check_openapi.py, and against its real answers
+# by the unit tests (tests/). Served by the daemon at GET /api/openapi.yaml.
+# The schemas FederatorSummary, FederatorHost and FederatorHostSummary must stay identical in every
+# pack serving the federator contract (checked).
+openapi: 3.1.0
+info:
+  title: BlueBanquise WebUI - supervision pack
+  version: 1.1.0
+  x-bluebanquise-contract: 1
+  description: |
+    Health probes, drift check, events and maintenance of every supervised host. The daemon never
+    probes a host itself: a probe request is a job, run by the probe daemon.
+
+    **Login**: HTTP Basic, with a user of `bluebanquise_webui_users`, shared by every pack. Each
+    operation needs at least the level given by `x-bluebanquise-level` (`viewer`, `operator`,
+    `admin`). Write operations must be sent as JSON (`415` otherwise) and write an AUDIT line in
+    the journal. Too many failed logins from one address give `429` for a while. The Log out
+    button of the pages sends the reserved user `logout` with the `X-BlueBanquise-Logout: 1`
+    header, and gets `200 {"message": "Logged out"}` from any route: it is not an operation of
+    this API.
+  license:
+    name: MIT
+servers:
+  # Relative to this document (<prefix>/api/openapi.yaml): the pack prefix, /webui/supervision/
+  - url: ..
+security:
+  - basicAuth: []
+paths:
+  /api/summary:
+    get:
+      operationId: get_summary
+      x-bluebanquise-level: viewer
+      summary: Federator contract, the whole cluster
+      description: >-
+        State of the cluster and of every supervised host. as_of is the oldest data of all hosts.
+      responses:
+        '200':
+          description: Cluster and hosts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FederatorSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts:
+    get:
+      operationId: get_hosts
+      x-bluebanquise-level: operator
+      summary: State of every supervised host
+      responses:
+        '200':
+          description: Hosts sorted by name, and counts per state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hosts, counts]
+                properties:
+                  hosts:
+                    type: array
+                    items: {$ref: '#/components/schemas/HostState'}
+                  counts: {$ref: '#/components/schemas/StateCounts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host
+      x-bluebanquise-level: operator
+      summary: State, maintenance and last probe results of a host
+      responses:
+        '200':
+          description: The host.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary, maintenance, probes]
+                properties:
+                  summary: {$ref: '#/components/schemas/HostState'}
+                  maintenance: {$ref: '#/components/schemas/Maintenance'}
+                  probes:
+                    oneOf:
+                      - $ref: '#/components/schemas/ProbeResults'
+                      - type: 'null'
+                        description: Never probed.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/summary:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host_summary
+      x-bluebanquise-level: operator
+      summary: Federator contract, one host
+      description: The federator contract for one host, plus the details of Supervision.
+      responses:
+        '200':
+          description: The host.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/FederatorHostSummary'
+                  - type: object
+                    required: [latched, failed, last_probe]
+                    properties:
+                      latched: {type: boolean, description: An error not acknowledged yet.}
+                      failed:
+                        type: array
+                        items: {type: string}
+                        description: What failed at the last probe pass (ssh and drift included).
+                      last_probe: {$ref: '#/components/schemas/LastProbe'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/events:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host_events
+      x-bluebanquise-level: operator
+      summary: Events log of a host
+      responses:
+        '200':
+          description: Every event of the host, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items: {$ref: '#/components/schemas/Event'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/probe:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    post:
+      operationId: post_host_probe
+      x-bluebanquise-level: operator
+      summary: Probe a host now
+      description: >-
+        Ask the probe daemon to probe the host now. Answers 202 with a job: its state becomes
+        success when every probe passed, failed otherwise. The body is ignored, but the request
+        must be sent as JSON (send {}).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object}
+            example: {}
+      responses:
+        '202': {$ref: '#/components/responses/JobStarted'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/jobs/{job_id}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: get_job
+      x-bluebanquise-level: operator
+      summary: State of a probe job
+      responses:
+        '200':
+          description: The job.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProbeJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/acknowledge:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    post:
+      operationId: post_host_acknowledge
+      x-bluebanquise-level: operator
+      summary: Acknowledge the error of a host
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonBody'}
+      responses:
+        '200': {$ref: '#/components/responses/Done'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/maintenance:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    post:
+      operationId: host_maintenance_post
+      x-bluebanquise-level: operator
+      summary: Start the maintenance of a host
+      description: No event and no action for a host in maintenance, and the regular probe passes skip it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonBody'}
+      responses:
+        '200': {$ref: '#/components/responses/Done'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+    delete:
+      operationId: host_maintenance_delete
+      x-bluebanquise-level: operator
+      summary: Stop the maintenance of a host
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonBody'}
+      responses:
+        '200': {$ref: '#/components/responses/Done'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/notes:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    post:
+      operationId: post_host_note
+      x-bluebanquise-level: operator
+      summary: Add a note to the events log of a host
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {$ref: '#/components/schemas/OneLine'}
+      responses:
+        '200': {$ref: '#/components/responses/Done'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: A WebUI user (bluebanquise_webui_users), shared by every pack.
+  parameters:
+    Hostname:
+      name: hostname
+      in: path
+      required: true
+      schema: {type: string}
+      examples:
+        host:
+          value: c001
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      description: Job id, a UUID (any other value gets 404).
+      schema: {type: string}
+  headers:
+    RetryAfter:
+      description: Seconds to wait before the next try.
+      schema: {type: integer, minimum: 1}
+    WWWAuthenticate:
+      description: Always Basic realm="BlueBanquise".
+      schema: {type: string}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, description: What went wrong, for a person.}
+    FederatorSummary:
+      type: object
+      description: >-
+        Federator contract (version in info x-bluebanquise-contract): the whole cluster map in one
+        call. Fields are only ever added.
+      required: [contract, pack, version, as_of, refresh, cluster, hosts]
+      properties:
+        contract: {type: integer, description: Version of the federator contract., examples: [1]}
+        pack: {type: string, examples: [supervision]}
+        version: {type: string, description: Version of the pack., examples: [1.1.0]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+        refresh: {type: integer, description: Seconds between two refreshes of the data.}
+        cluster:
+          type: object
+          required: [state, text]
+          properties:
+            state: {type: string, enum: [ok, error, unknown, maintenance]}
+            text: {type: string, examples: [510 ok, 2 error]}
+        hosts:
+          type: object
+          description: Every host of the pack, by name.
+          additionalProperties: {$ref: '#/components/schemas/FederatorHost'}
+    FederatorHost:
+      type: object
+      required: [state, text, url, as_of]
+      properties:
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        text: {type: string, examples: [ok]}
+        url: {type: string, description: Page of the host, relative to the pack., examples: [hosts/c001]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+    FederatorHostSummary:
+      type: object
+      description: Federator contract for one host. Packs add their own fields.
+      required: [contract, as_of, refresh, state, text, url]
+      properties:
+        contract: {type: integer, examples: [1]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+        refresh: {type: integer, description: Seconds between two refreshes of the data.}
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        text: {type: string, examples: [ok]}
+        url: {type: string, description: Page of the host, relative to the pack., examples: [hosts/c001]}
+    StateCounts:
+      type: object
+      required: [ok, maintenance, error, unknown]
+      properties:
+        ok: {type: integer}
+        maintenance: {type: integer}
+        error: {type: integer}
+        unknown: {type: integer}
+    Time:
+      type: string
+      format: date-time
+      description: Local time with its UTC offset, to the second.
+      examples: ['2026-11-05T10:15:00+01:00']
+    LastProbe:
+      type: [string, 'null']
+      format: date-time
+      description: End of the last probe pass, null when never probed.
+    OneLine:
+      type: string
+      description: >-
+        One line of text, at most 1000 characters, without control characters (trimmed; empty is
+        refused).
+      maxLength: 1000
+    ReasonBody:
+      type: object
+      required: [reason]
+      properties:
+        reason: {$ref: '#/components/schemas/OneLine'}
+    HostState:
+      type: object
+      description: >-
+        State of a host: maintenance (wins over everything), error (last probe pass failed, or
+        error not acknowledged), ok, or unknown (never probed).
+      required: [host, group, state, latched, maintenance, last_probe, failed]
+      properties:
+        host: {type: string, examples: [c001]}
+        group: {type: string, description: Function group of the host in the inventory, or none.}
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        latched: {type: boolean, description: An error not acknowledged yet.}
+        maintenance: {type: boolean}
+        last_probe: {$ref: '#/components/schemas/LastProbe'}
+        failed:
+          type: array
+          items: {type: string}
+          description: What failed at the last probe pass (ssh and drift included).
+    Maintenance:
+      type: object
+      required: [active, since, by, reason]
+      properties:
+        active: {type: boolean}
+        since: {type: [string, 'null'], format: date-time}
+        by: {type: [string, 'null']}
+        reason: {type: [string, 'null']}
+    ProbeResult:
+      type: object
+      required: [args, exit_code, error, duration, stdout, stderr]
+      properties:
+        args: {description: Arguments of the probe, as written in the inventory, or null.}
+        exit_code: {type: [integer, 'null'], description: null when the probe could not run or timed out.}
+        error: {type: boolean}
+        duration: {type: number, description: Seconds.}
+        stdout: {type: string}
+        stderr: {type: string}
+    ProbeResults:
+      type: object
+      description: Results of the last probe pass of a host.
+      required: [host, started, finished, request_id, ssh, failed, probes]
+      properties:
+        host: {type: string}
+        started: {$ref: '#/components/schemas/Time'}
+        finished: {$ref: '#/components/schemas/Time'}
+        request_id: {type: [string, 'null'], description: Job id of an on-demand probe, null for the regular passes.}
+        ssh: {type: [boolean, 'null'], description: Result of the SSH gate, null when no probe needed SSH.}
+        ssh_error: {type: [string, 'null'], description: Why the SSH gate failed (and how to fix a refused host key).}
+        failed:
+          type: array
+          items: {type: string}
+        probes:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/ProbeResult'}
+        drift:
+          type: object
+          description: Drift check, when enabled for the host.
+          required: [error, duration, findings, stderr]
+          properties:
+            error: {type: boolean}
+            duration: {type: number}
+            findings:
+              type: array
+              items: {type: string}
+            stderr: {type: string}
+    Event:
+      type: object
+      required: [number, kind, time, message]
+      properties:
+        number: {type: integer, minimum: 1}
+        kind: {type: string, enum: [Error, Action, Acknowledge, MaintenanceStart, MaintenanceEnd, Note]}
+        time: {$ref: '#/components/schemas/Time'}
+        by: {type: string, description: User or admin who did it, absent for events of the probe daemon.}
+        message: {type: string}
+    ProbeJob:
+      type: object
+      required: [job, action, host, by, state, message, started, ended]
+      properties:
+        job: {type: string, format: uuid}
+        action: {type: string, enum: [probe]}
+        host: {type: string}
+        by: {type: string, description: User who asked for the probe.}
+        state: {type: string, enum: [running, success, failed]}
+        message: {type: string, examples: [Waiting for the probe daemon]}
+        started: {type: integer, description: Seconds since 1970.}
+        ended: {type: [integer, 'null'], description: Seconds since 1970, null while running.}
+  responses:
+    JobStarted:
+      description: Job requested. Follow it at url (relative to the pack).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [job, url, message]
+            properties:
+              job: {type: string, format: uuid}
+              url: {type: string, examples: [api/jobs/3f0b6c9e-8f53-4c1b-9d0e-2a7d2c6b1e11]}
+              message: {type: string}
+    Done:
+      description: Done, and written to the events log.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message: {type: string}
+    Refused:
+      description: >-
+        Refused by Supervision (nothing to acknowledge, already in maintenance, not in
+        maintenance): the message says why. Nothing was done.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    BadRequest:
+      description: The body is not valid (the message says why). Nothing was done.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    UnsupportedMediaType:
+      description: Write requests must be sent as JSON (Content-Type application/json).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: >-
+        No user, unknown user, wrong password, or the user logout: the browser shows its login
+        window.
+      headers:
+        WWW-Authenticate: {$ref: '#/components/headers/WWWAuthenticate'}
+      content:
+        text/html:
+          schema: {type: string}
+    Forbidden:
+      description: The user has not the level of the operation.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: No such host, or no such job.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    TooManyRequests:
+      description: Too many failed logins from this client address. No password was checked.
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}

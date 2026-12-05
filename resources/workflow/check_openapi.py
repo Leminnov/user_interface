@@ -12,7 +12,8 @@ read with the Python ast module (nothing is imported). The check fails when:
   - the x-bluebanquise-level of an operation is missing, not a level, or not the level the daemon
     gives the route in ROUTE_LEVELS,
   - an operationId is missing, not snake_case, used twice, or not the name of the function of the
-    route (the Flask endpoint),
+    route (the Flask endpoint); a function serving several methods gives <endpoint>_<method>
+    (host_maintenance_post, host_maintenance_delete),
   - a pack serving the federator contract (GET /api/summary) has no x-bluebanquise-contract in
     info, or misses one of the shared schemas (SHARED_SCHEMAS), or its shared schemas differ from
     those of the other packs,
@@ -180,6 +181,9 @@ def check_pack(name, daemon_path, spec_path):
         return problems, spec
 
     described = operations(spec)
+    methods_per_endpoint = {}
+    for endpoint in routes.values():
+        methods_per_endpoint[endpoint] = methods_per_endpoint.get(endpoint, 0) + 1
     seen_ids = {}
     for key in sorted(set(routes) | set(described)):
         method, path = key
@@ -192,11 +196,15 @@ def check_pack(name, daemon_path, spec_path):
             continue
         operation = described[key]
         endpoint = routes[key]
+        expected_id = endpoint
+        if methods_per_endpoint[endpoint] > 1:
+            expected_id = endpoint + '_' + method.lower()
         operation_id = operation.get('operationId')
         if not isinstance(operation_id, str) or not SNAKE_CASE.match(operation_id):
             problems.append(prefix + 'operationId {!r} missing or not snake_case'.format(operation_id))
-        elif operation_id != endpoint:
-            problems.append(prefix + 'operationId {} is not the endpoint {}'.format(operation_id, endpoint))
+        elif operation_id != expected_id:
+            problems.append(prefix + 'operationId {} is not {} (the endpoint{})'.format(
+                operation_id, expected_id, '' if expected_id == endpoint else ' and the method'))
         if isinstance(operation_id, str):
             if operation_id in seen_ids:
                 problems.append(prefix + 'operationId {} also used by {}'.format(operation_id, seen_ids[operation_id]))

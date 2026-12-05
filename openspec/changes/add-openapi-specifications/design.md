@@ -49,7 +49,10 @@ breaks self-containment and needs bundling.
 - Security: one `basicAuth` scheme (`type: http, scheme: basic`), applied globally.
 - `x-bluebanquise-level` on every operation. `operationId` is the Flask endpoint name
   (`get_hosts`, `post_drain`), so the checker can map one to the other, and generated client
-  methods read naturally.
+  methods read naturally. When one function serves several methods, as supervision's
+  `host_maintenance` (POST and DELETE), the `operationId` is `<endpoint>_<method>`
+  (`host_maintenance_post`, `host_maintenance_delete`), so it stays unique. This was found while
+  writing the descriptions.
 - Shared components, written the same way in every pack: `Error`, the responses `Unauthorized`,
   `Forbidden`, `UnsupportedMediaType` (writes), `TooManyRequests` (with the `Retry-After`
   header), `NotFound`, and for job packs `JobStarted` and `Conflict`.

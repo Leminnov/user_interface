@@ -1,0 +1,457 @@
+# OpenAPI description of the REST API of the operation WebUI pack (bluebanquise-operation-api).
+# Checked against the daemon by resources/workflow/check_openapi.py, and against its real answers
+# by the unit tests (tests/). Served by the daemon at GET /api/openapi.yaml.
+# The schemas FederatorSummary, FederatorHost and FederatorHostSummary must stay identical in every
+# pack serving the federator contract (checked).
+openapi: 3.1.0
+info:
+  title: BlueBanquise WebUI - operation pack
+  version: 1.0.0
+  x-bluebanquise-contract: 1
+  description: |
+    Power and next boot device of hosts through their BMC (bluebanquise-power), and their console
+    logs (written by conman). The daemon never talks to a BMC: power and boot write a request, run
+    by the worker, and answer `202` with a job to follow. Hosts of this pack are the hosts of the
+    inventory with a BMC.
+
+    **Login**: HTTP Basic, with a user of `bluebanquise_webui_users`, shared by every pack. Each
+    operation needs at least the level given by `x-bluebanquise-level` (`viewer`, `operator`,
+    `admin`). Write operations must be sent as JSON (`415` otherwise) and write an AUDIT line in
+    the journal. Too many failed logins from one address give `429` for a while. The Log out
+    button of the pages sends the reserved user `logout` with the `X-BlueBanquise-Logout: 1`
+    header, and gets `200 {"message": "Logged out"}` from any route: it is not an operation of
+    this API.
+  license:
+    name: MIT
+servers:
+  # Relative to this document (<prefix>/api/openapi.yaml): the pack prefix, /webui/operation/
+  - url: ..
+security:
+  - basicAuth: []
+paths:
+  /api/summary:
+    get:
+      operationId: get_summary
+      x-bluebanquise-level: viewer
+      summary: Federator contract, the whole cluster
+      description: Power state of the cluster and of every host. as_of is the oldest data of all hosts.
+      responses:
+        '200':
+          description: Cluster and hosts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FederatorSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts:
+    get:
+      operationId: get_hosts
+      x-bluebanquise-level: operator
+      summary: Power state of every host
+      responses:
+        '200':
+          description: Hosts sorted by name, and counts per power state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hosts, counts, refresh]
+                properties:
+                  hosts:
+                    type: array
+                    items: {$ref: '#/components/schemas/OperationHost'}
+                  counts:
+                    type: object
+                    required: ['on', 'off', error, unknown]
+                    properties:
+                      'on': {type: integer}
+                      'off': {type: integer}
+                      error: {type: integer}
+                      unknown: {type: integer}
+                  refresh: {type: integer, description: Seconds between two reads of the power states.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host
+      x-bluebanquise-level: operator
+      summary: Power state and BMC of a host
+      responses:
+        '200':
+          description: The host.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OperationHost'
+                  - type: object
+                    required: [refresh]
+                    properties:
+                      refresh: {type: integer, description: Seconds between two reads of the power states.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/summary:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host_summary
+      x-bluebanquise-level: operator
+      summary: Federator contract, one host
+      description: The federator contract for one host, plus its power state (for Automation).
+      responses:
+        '200':
+          description: The host.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/FederatorHostSummary'
+                  - type: object
+                    required: [power]
+                    properties:
+                      power: {$ref: '#/components/schemas/Power'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hosts/{hostname}/console:
+    parameters:
+      - $ref: '#/components/parameters/Hostname'
+    get:
+      operationId: get_host_console
+      x-bluebanquise-level: operator
+      summary: Console log of a host
+      description: >-
+        Next part of the console log. First call without parameters: the last 64 KiB. Next calls:
+        offset and inode of the previous answer, to get only what is new (reset is true when the
+        log was rotated, read again from its start). At most 256 KiB per answer, escape sequences
+        and control characters removed.
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          description: offset of the previous answer (with inode).
+          schema: {type: integer, minimum: 0}
+        - name: inode
+          in: query
+          required: false
+          description: inode of the previous answer (with offset).
+          schema: {type: integer}
+      responses:
+        '200':
+          description: The new part of the log.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [offset, inode, reset, text]
+                properties:
+                  offset: {type: integer}
+                  inode: {type: integer}
+                  reset: {type: boolean, description: The page must clear what it shows before adding text.}
+                  text: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: No such host, or no console log for it (not in conman.conf, conman not running).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/power:
+    post:
+      operationId: post_power
+      x-bluebanquise-level: operator
+      summary: Power hosts on, off or reset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hosts, action]
+              properties:
+                hosts: {$ref: '#/components/schemas/Nodeset'}
+                action: {type: string, enum: ['on', 'off', reset]}
+      responses:
+        '202': {$ref: '#/components/responses/JobStarted'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/boot:
+    post:
+      operationId: post_boot
+      x-bluebanquise-level: operator
+      summary: Set the next boot device of hosts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hosts, device]
+              properties:
+                hosts: {$ref: '#/components/schemas/Nodeset'}
+                device: {type: string, enum: [pxe, disk, bios]}
+      responses:
+        '202': {$ref: '#/components/responses/JobStarted'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/jobs:
+    get:
+      operationId: get_jobs
+      x-bluebanquise-level: operator
+      summary: Last jobs
+      parameters:
+        - name: host
+          in: query
+          required: false
+          description: Only the jobs of this host.
+          schema: {type: string}
+      responses:
+        '200':
+          description: At most 50 jobs, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items: {$ref: '#/components/schemas/OperationJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/jobs/{job_id}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: get_job
+      x-bluebanquise-level: operator
+      summary: State of a job
+      responses:
+        '200':
+          description: The job, with the result of every host once it ended.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OperationJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/jobs/{job_id}/log:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: get_job_log
+      x-bluebanquise-level: operator
+      summary: Logs of the bluebanquise-power command of a job
+      responses:
+        '200':
+          description: stderr of bluebanquise-power, empty while it has not written anything.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: A WebUI user (bluebanquise_webui_users), shared by every pack.
+  parameters:
+    Hostname:
+      name: hostname
+      in: path
+      required: true
+      schema: {type: string}
+      examples:
+        host:
+          value: c001
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      description: Job id, a UUID (any other value gets 404).
+      schema: {type: string}
+  headers:
+    RetryAfter:
+      description: Seconds to wait before the next try.
+      schema: {type: integer, minimum: 1}
+    WWWAuthenticate:
+      description: Always Basic realm="BlueBanquise".
+      schema: {type: string}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, description: What went wrong, for a person.}
+    FederatorSummary:
+      type: object
+      description: >-
+        Federator contract (version in info x-bluebanquise-contract): the whole cluster map in one
+        call. Fields are only ever added.
+      required: [contract, pack, version, as_of, refresh, cluster, hosts]
+      properties:
+        contract: {type: integer, description: Version of the federator contract., examples: [1]}
+        pack: {type: string, examples: [supervision]}
+        version: {type: string, description: Version of the pack., examples: [1.1.0]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+        refresh: {type: integer, description: Seconds between two refreshes of the data.}
+        cluster:
+          type: object
+          required: [state, text]
+          properties:
+            state: {type: string, enum: [ok, error, unknown, maintenance]}
+            text: {type: string, examples: [510 ok, 2 error]}
+        hosts:
+          type: object
+          description: Every host of the pack, by name.
+          additionalProperties: {$ref: '#/components/schemas/FederatorHost'}
+    FederatorHost:
+      type: object
+      required: [state, text, url, as_of]
+      properties:
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        text: {type: string, examples: [ok]}
+        url: {type: string, description: Page of the host, relative to the pack., examples: [hosts/c001]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+    FederatorHostSummary:
+      type: object
+      description: Federator contract for one host. Packs add their own fields.
+      required: [contract, as_of, refresh, state, text, url]
+      properties:
+        contract: {type: integer, examples: [1]}
+        as_of: {type: integer, description: Time of the data, in seconds since 1970.}
+        refresh: {type: integer, description: Seconds between two refreshes of the data.}
+        state: {type: string, enum: [ok, error, unknown, maintenance]}
+        text: {type: string, examples: [ok]}
+        url: {type: string, description: Page of the host, relative to the pack., examples: [hosts/c001]}
+    Nodeset:
+      type: string
+      description: >-
+        Host names, ranges and lists, only hosts of this pack (with a BMC), at most 1000
+        characters. No @group, wildcard or space.
+      pattern: '^[A-Za-z0-9_.\-\[\],]+$'
+      maxLength: 1000
+      examples: ['c[001-004],login1']
+    Power:
+      type: [string, 'null']
+      description: >-
+        on or off, another state given by the BMC, or null when not read yet or the BMC did not
+        answer.
+      examples: ['on']
+    OperationHost:
+      type: object
+      required: [host, group, bmc, protocol, state, text, power, as_of]
+      properties:
+        host: {type: string, examples: [c001]}
+        group: {type: string, description: Function group of the host in the inventory, or none.}
+        bmc: {type: string, description: BMC name (or address)., examples: [c001-bmc]}
+        protocol: {type: string, examples: [IPMI, Redfish]}
+        state:
+          type: string
+          enum: [ok, error, unknown, maintenance]
+          description: ok when the BMC answered, error when it did not, unknown when not read yet.
+        text: {type: string}
+        power: {$ref: '#/components/schemas/Power'}
+        as_of: {type: [integer, 'null'], description: Time the power state was read, null when never.}
+    OperationJob:
+      type: object
+      required: [job, action, parameter, hosts, by, state, message, started, ended, command, results]
+      properties:
+        job: {type: string, format: uuid}
+        action: {type: string, enum: [power, boot]}
+        parameter: {type: string, description: Power action or boot device., examples: [reset, pxe]}
+        hosts: {type: string, examples: ['c[001-004]']}
+        by: {type: string, description: User who asked for the job.}
+        state: {type: string, enum: [running, success, failed]}
+        message: {type: string, examples: [Waiting for the worker]}
+        started: {type: integer, description: Seconds since 1970.}
+        ended: {type: [integer, 'null'], description: Seconds since 1970, null while running.}
+        command: {type: [string, 'null'], description: bluebanquise-power command line, once started.}
+        results:
+          type: object
+          description: Result of every host, once the job ended.
+          additionalProperties:
+            type: object
+            required: [ok, detail]
+            properties:
+              ok: {type: boolean}
+              detail: {type: string}
+  responses:
+    JobStarted:
+      description: Job requested. Follow it at url (relative to the pack).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [job, url, message]
+            properties:
+              job: {type: string, format: uuid}
+              url: {type: string, examples: [api/jobs/3f0b6c9e-8f53-4c1b-9d0e-2a7d2c6b1e11]}
+              message: {type: string}
+    BadRequest:
+      description: The request is not valid (the message says why). Nothing was done.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: A running job already holds one of these hosts. Nothing was done.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    UnsupportedMediaType:
+      description: Write requests must be sent as JSON (Content-Type application/json).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: >-
+        No user, unknown user, wrong password, or the user logout: the browser shows its login
+        window.
+      headers:
+        WWW-Authenticate: {$ref: '#/components/headers/WWWAuthenticate'}
+      content:
+        text/html:
+          schema: {type: string}
+    Forbidden:
+      description: The user has not the level of the operation.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: No such host, or no such job.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    TooManyRequests:
+      description: Too many failed logins from this client address. No password was checked.
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
