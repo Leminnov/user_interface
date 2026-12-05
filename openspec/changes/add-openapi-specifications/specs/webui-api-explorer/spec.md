@@ -3,8 +3,7 @@
 ## Purpose
 
 Lets operators browse and try the REST API of every WebUI pack from the cluster itself, even
-without Internet access, and lets anyone read the same reference in the BlueBanquise
-documentation.
+without Internet access.
 
 ## ADDED Requirements
 
@@ -40,11 +39,3 @@ login, and SHALL get the same answers as any client: levels, JSON-only writes an
 #### Scenario: Operator tries a host read
 - **WHEN** an operator uses "Try it out" on `GET /api/hosts/c001`
 - **THEN** the explorer shows the pack's real answer
-
-### Requirement: The documentation renders the same descriptions
-The BlueBanquise documentation SHALL have an API reference built from the `openapi.yaml` files of
-the packs, at the version of the collection it documents, not from a hand-written copy.
-
-#### Scenario: Description changed
-- **WHEN** a pack description changes and the documentation is rebuilt against the new collection
-- **THEN** the API reference shows the change, with no manual edit of the documentation

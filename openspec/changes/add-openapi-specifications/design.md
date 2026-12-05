@@ -16,7 +16,8 @@
 - Current tool versions: `openapi-spec-validator` 0.9.0 and `openapi-core` 0.23.1 need Python
   3.10 or later, `openapi-python-client` 0.30.0 needs 3.11 or later. `swagger-ui-dist` 5.36.0 is
   Apache-2.0.
-- The documentation is a separate Sphinx repository, `bluebanquise/documentation`.
+- Only this repository changes: the PXE stack daemon (`bluebanquise/bluebanquise`) and the
+  BlueBanquise documentation site are not touched.
 
 ## Goals / Non-Goals
 
@@ -25,7 +26,8 @@ with drift caught in CI in both directions (code to description, description to 
 Nothing new at run time apart from one route per pack and the explorer page.
 
 **Non-Goals:**
-- The PXE stack daemon (a separate change in `bluebanquise/bluebanquise`).
+- Any other repository: the PXE stack daemon and the BlueBanquise documentation site. The
+  documentation option (rendering the descriptions in the docs) was dropped.
 - Generating descriptions from code (apispec, flask-smorest) or validating requests at run time
   (connexion). Both would add dependencies to `bluebanquise-venv` and rewrite the route layer.
 - Shipping generated clients.
@@ -109,13 +111,6 @@ request (no restart needed after an upgrade). The route is described in the docu
 - Writes from "Try it out" are sent as JSON by Swagger UI, so they pass the JSON-only rule.
   Levels, throttling and AUDIT lines apply as for any client.
 
-### Documentation (option D)
-In `bluebanquise/documentation`: a page "WebUI REST API" with `sphinxcontrib-redoc`, whose Redoc
-renders OpenAPI 3.1. `sphinxcontrib-openapi` mostly targets 3.0. A small script, run by
-`make html`, fetches the four `openapi.yaml` files from a pinned git ref of the collection, never
-from a hand-written copy. The public docs may load Redoc from its CDN, since they are on the
-Internet anyway.
-
 ### Client generation smoke test
 In the CI lint job: `openapi-python-client generate --path <file> --fail-on-warning` for each
 pack, into a temporary folder, discarded. It catches constructs that are valid OpenAPI but
@@ -133,16 +128,8 @@ unusable by generators. Nothing is published.
   each Swagger UI security release, as the README procedure says.
 - [The vendored bundle makes the federator role about 1.6 MB larger] → Acceptable. It is the cost
   of working offline.
-- [The documentation lives in another repository] → It only fetches files at a pinned ref, so a
-  docs build never depends on this repository's working tree.
 
 ## Migration Plan
 
 Additive. Upgrading a pack installs `openapi.yaml` and gains the route. The federator gains the
 page. Rollback is the previous role version.
-
-## Open Questions
-
-- Which git ref (tag) of which repository the documentation build pins: this repository, or
-  `bluebanquise/bluebanquise` once the collection is merged back. This only changes one variable of
-  the fetch script.

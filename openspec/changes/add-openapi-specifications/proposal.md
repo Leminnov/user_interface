@@ -26,18 +26,16 @@ a response body changes. The packs also share a federator contract (`GET /api/su
   - the unit tests validate the real responses of the daemons against the descriptions.
 - CI validates every description as OpenAPI 3.1, and generates a Python client from each one as
   a smoke test. No client is shipped.
-- The BlueBanquise documentation (separate `bluebanquise/documentation` repository) gets an API
-  reference page rendering the same files.
-- Out of scope: the PXE stack daemon of `bluebanquise/bluebanquise` (a separate change there),
-  generating descriptions from code, validating requests against the description at run time.
+- Out of scope: any repository other than this one (the PXE stack daemon and the documentation
+  site of BlueBanquise are not changed), generating descriptions from code, and validating
+  requests against the description at run time.
 
 ## Capabilities
 
 ### New Capabilities
 - `pack-openapi-contracts`: the OpenAPI description of each pack, how it is served, and the
   checks that keep it identical to the daemon's behavior.
-- `webui-api-explorer`: browsing and trying the pack APIs, in the federator and in the
-  BlueBanquise documentation.
+- `webui-api-explorer`: browsing and trying the pack APIs from the federator.
 
 ### Modified Capabilities
 <!-- None: no spec exists yet in openspec/specs/. -->
@@ -51,5 +49,4 @@ a response body changes. The packs also share a federator contract (`GET /api/su
 - `resources/workflow/`: a new `check_openapi.py`. `tests/`: response validation. CI: new steps.
   Test and CI tools only (`openapi-spec-validator`, `openapi-core`, `openapi-python-client`):
   nothing new in `bluebanquise-venv` or in the daemons.
-- `bluebanquise/documentation`: a new page and Sphinx extension (cross-repository).
 - No API behavior changes, apart from the new routes.

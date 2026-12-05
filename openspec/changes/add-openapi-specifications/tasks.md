@@ -34,11 +34,6 @@
 - [ ] 6.1 Add to the CI lint job: install `tests/requirements-openapi.txt`, run `python3 resources/workflow/check_openapi.py`, and run `openapi-python-client generate --fail-on-warning` for each pack into a temporary folder. Install it in the 3.13 unit tests job too. Verify with `actionlint` and `zizmor`, and by running each step locally.
 - [ ] 6.2 Prove the gates fail locally: an undescribed route, a wrong level, a differing federator schema, and a renamed response field each fail their own step. Then (after the user approves the push) verify a green run on the fork.
 
-## 7. Documentation repository
-
-- [ ] 7.1 In a clone of `bluebanquise/documentation`, on a new branch: add `sphinxcontrib-redoc`, a fetch script that downloads the four `openapi.yaml` files from a pinned git ref (variable), and a "WebUI REST API" page with one Redoc view per pack. Verify `make html` builds and the pages render the descriptions. Pushing or opening a pull request waits for the user's approval.
-
 ## Workflow follow-up
 
-- Propose the PXE stack daemon description as a separate change in `bluebanquise/bluebanquise`, with the same layout and checks.
 - Archive this change once implemented and verified.
