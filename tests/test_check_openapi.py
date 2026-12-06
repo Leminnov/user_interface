@@ -67,7 +67,10 @@ SPEC = {
         },
         '/api/drain': {'post': operation('post_drain', 'slurm.drain')},
     },
-    'components': {'schemas': copy.deepcopy(FEDERATOR_SCHEMAS)},
+    'security': [{'basicAuth': []}, {'bearerAuth': []}],
+    'components': {'schemas': copy.deepcopy(FEDERATOR_SCHEMAS),
+                   'securitySchemes': {'basicAuth': {'type': 'http', 'scheme': 'basic'},
+                                       'bearerAuth': {'type': 'http', 'scheme': 'bearer'}}},
 }
 
 
@@ -220,3 +223,15 @@ def test_endpoint_with_several_methods(pack):
     description['paths']['/api/drain']['delete']['operationId'] = 'post_drain'
     problems, _ = pack(source=source, description=description)
     assert problems == ['test: DELETE /api/drain: operationId post_drain is not post_drain_delete (the endpoint and the method)']
+
+
+@pytest.mark.parametrize('change, problem', [
+    (lambda d: d.update(security=[{'basicAuth': []}]), "test: security must be [{'basicAuth': []}, {'bearerAuth': []}] (Basic or Bearer)"),
+    (lambda d: d['components']['securitySchemes'].pop('bearerAuth'), 'test: components.securitySchemes.bearerAuth must be type http, scheme bearer'),
+    (lambda d: d['paths']['/api/drain']['post'].update(security=[]), 'test: POST /api/drain: overrides security (every operation takes Basic or Bearer)'),
+])
+def test_basic_and_bearer_are_declared(pack, change, problem):
+    description = copy.deepcopy(SPEC)
+    change(description)
+    problems, _ = pack(description=description)
+    assert problems == [problem]

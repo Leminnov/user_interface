@@ -27,8 +27,11 @@ info:
 servers:
   # Relative to this document (<prefix>/api/openapi.yaml): the pack prefix, /webui/operation/
   - url: ..
+# Either: a user's password (HTTP Basic, local mode) or a token (local API token, or an identity
+# provider access token in oidc mode)
 security:
   - basicAuth: []
+  - bearerAuth: []
 paths:
   /api/openapi.yaml:
     get:
@@ -308,7 +311,14 @@ components:
     basicAuth:
       type: http
       scheme: basic
-      description: A WebUI user (bluebanquise_webui_users), shared by every pack.
+      description: A WebUI user (bluebanquise_webui_users), shared by every pack (local mode).
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >-
+        A token of a script, on /api/ routes only: a local API token (bluebanquise_webui_api_tokens,
+        local mode, bbt_<name>_<secret>), or an access token of the identity provider (oidc mode,
+        bluebanquise_webui_oidc_api_tokens).
   parameters:
     Hostname:
       name: hostname

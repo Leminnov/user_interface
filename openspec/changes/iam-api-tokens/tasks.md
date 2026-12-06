@@ -6,9 +6,9 @@
 
 ## 2. Roles and Apache
 
-- [ ] 2.1 Users template renders `tokens`, access template renders client bindings, `webui_access_checks.yml` checks tokens (name, hash format, groups, date, unique names) and bindings (group or client); the shared Apache file accepts IdP tokens on the API when enabled (settings checked: JWKS URI, audience, client claim). Verify with `tests/test_webui_access_role.py` extended (rendered files, each failing check, both Apache variants).
-- [ ] 2.2 Each `openapi.yaml` declares Bearer next to Basic; `check_openapi.py` checks it. Verify with `tests/test_check_openapi.py` and the contract check.
-- [ ] 2.3 Access page and My access show clients and tokens (`client:`/`token:` names, client bindings, "who can" with clients). Verify with unit tests of the access routes and a browser check of the Access page.
+- [x] 2.1 Users template renders `tokens`, access template renders client bindings, `webui_access_checks.yml` checks tokens (name, hash format, groups, date, unique names) and bindings (group or client); the shared Apache file accepts IdP tokens on the API when enabled (settings checked: JWKS URI, audience, client claim). Verify with `tests/test_webui_access_role.py` extended (rendered files, each failing check, both Apache variants).
+- [x] 2.2 Each `openapi.yaml` declares Bearer next to Basic; `check_openapi.py` checks it. Verify with `tests/test_check_openapi.py` and the contract check.
+- [x] 2.3 Access page and My access show clients and tokens (`client:`/`token:` names, client bindings, "who can" with clients). Verify with unit tests of the access routes and a browser check of the Access page.
 
 ## 3. Demo, lab and verification
 

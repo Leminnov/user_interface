@@ -24,7 +24,8 @@ the packs at the next run of a pack role.
 #### Blue Banquise file ####
 ## {{ ansible_managed }}
 # Access of every BlueBanquise WebUI pack (bluebanquise_webui_roles, bluebanquise_webui_bindings),
-# read by webui_auth.py when it changes. A binding gives a role to a group on a scope: "all" or
+# read by webui_auth.py when it changes. A binding gives a role to a group, or to a client (an
+# identity provider client or a local API token, for token requests only), on a scope: "all" or
 # inventory groups and nodesets, until the end of a day (UTC) when set.
 
 roles:
@@ -42,7 +43,11 @@ bindings:
 {%     set scope = {'groups': binding.hosts | select('match', '^@') | map('regex_replace', '^@', '') | list,
                     'nodesets': binding.hosts | reject('match', '^@') | list} %}
 {%   endif %}
+{%   if binding.client is defined %}
+  - {"client": {{ binding.client | to_json }}, "role": {{ binding.role | to_json }}, "scope": {{ scope | to_json }}, "until": {{ (binding.until | string) | to_json if binding.until is defined and binding.until is not none else 'null' }}}
+{%   else %}
   - {"group": {{ binding.group | to_json }}, "role": {{ binding.role | to_json }}, "scope": {{ scope | to_json }}, "until": {{ (binding.until | string) | to_json if binding.until is defined and binding.until is not none else 'null' }}}
+{%   endif %}
 {% else %}
   []
 {% endfor %}

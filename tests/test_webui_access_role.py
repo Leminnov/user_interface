@@ -351,3 +351,92 @@ def test_pack_files_use_the_unix_socket(tmp_path, role):
     values = yaml.safe_load((out / settings).read_text())
     assert values['api_socket'] == socket and values['auth'] == 'oidc'
     assert 'api_port' not in values and 'api_bind' not in values
+
+
+# ─── API tokens and client bindings (specs/webui-api-tokens) ────────────────────
+
+TOKEN_HASH = 'sha256:' + 'ab' * 32
+
+
+def test_tokens_and_client_bindings_rendered(tmp_path):
+    process, files = run(tmp_path, site(
+        bluebanquise_webui_api_tokens=[{'name': 'backup', 'token_hash': TOKEN_HASH, 'groups': ['readers'], 'until': '2027-06-30'},
+                                       {'name': 'drainer', 'token_hash': TOKEN_HASH}],
+        bluebanquise_webui_bindings=BINDINGS + [{'client': 'nightly-drain', 'role': 'slurm-operator', 'hosts': ['@mg_gpu']}]))
+    assert files is not None, process.stdout
+    assert files['users.yml']['tokens'] == {
+        'backup': {'token_hash': TOKEN_HASH, 'groups': ['readers'], 'until': '2027-06-30'},
+        'drainer': {'token_hash': TOKEN_HASH, 'groups': [], 'until': None},
+    }
+    assert files['access.yml']['bindings'][-1] == {'client': 'nightly-drain', 'role': 'slurm-operator',
+                                                   'scope': {'groups': ['mg_gpu'], 'nodesets': []}, 'until': None}
+
+
+def test_tokens_file_read_by_a_pack(tmp_path):
+    process, files = run(tmp_path, site(bluebanquise_webui_api_tokens=[{'name': 'backup', 'token_hash': TOKEN_HASH, 'groups': ['readers']}]))
+    assert files is not None, process.stdout
+    auth = load_module(ROLE, 'files/lib/webui_auth.py', 'webui_auth_tokens')
+    tokens = auth.file_tokens('users.yml', yaml.safe_load((tmp_path / 'out' / 'users.yml').read_text()))
+    assert tokens == {'backup': {'token_hash': TOKEN_HASH, 'groups': ('readers',), 'until': None}}
+
+
+@pytest.mark.parametrize('changes, message', [
+    ({'bluebanquise_webui_api_tokens': [{'name': 'with space', 'token_hash': TOKEN_HASH}]}, 'with space needs a name'),
+    ({'bluebanquise_webui_api_tokens': [{'name': 'backup', 'token_hash': 'plain-secret'}]}, 'backup needs a name'),
+    ({'bluebanquise_webui_api_tokens': [{'name': 'backup', 'token_hash': TOKEN_HASH, 'until': 'never'}]}, 'backup needs a name'),
+    ({'bluebanquise_webui_api_tokens': [{'name': 'a', 'token_hash': TOKEN_HASH}, {'name': 'a', 'token_hash': TOKEN_HASH}]}, 'a token name is used twice'),
+    ({'bluebanquise_webui_bindings': [{'group': 'g', 'client': 'c', 'role': 'viewer'}]}, 'needs a group or a client'),
+    ({'bluebanquise_webui_bindings': [{'client': 'a b', 'role': 'viewer'}]}, 'needs a group or a client'),
+    ({'bluebanquise_webui_bindings': [{'role': 'viewer'}]}, 'needs a group or a client'),
+])
+def test_token_and_client_checks_fail(tmp_path, changes, message):
+    process, files = run(tmp_path, site(**changes))
+    assert files is None
+    assert message in ' '.join(process.stdout.split()), process.stdout
+
+
+TOKENS = dict(OIDC, bluebanquise_webui_oidc_api_tokens=True,
+              bluebanquise_webui_oidc_jwks_uri='https://idp.example.com/realms/hpc/protocol/openid-connect/certs')
+
+
+def test_identity_provider_tokens_in_the_apache_file(tmp_path):
+    process, files = run(tmp_path, site(**TOKENS))
+    assert files is not None, process.stdout
+    lines = directives(files['access.conf'])
+    for expected in (
+        'OIDCOAuthVerifyJwksUri https://idp.example.com/realms/hpc/protocol/openid-connect/certs',
+        'OIDCOAuthVerifyIssuer https://idp.example.com/realms/hpc/',
+        'OIDCOAuthVerifyAudience "bluebanquise-webui"',
+        'OIDCOAuthRemoteUserClaim sub',
+        'AuthType auth-openidc',
+        'RequestHeader set X-BlueBanquise-Auth "token" "expr=%{AUTH_TYPE} == \'oauth20\'"',
+        'RequestHeader set X-BlueBanquise-Client "expr=%{reqenv:OIDC_CLAIM_azp}" "expr=%{AUTH_TYPE} == \'oauth20\'"',
+        'RequestHeader unset X-BlueBanquise-Client early',
+    ):
+        assert expected in lines, expected
+    # Pages keep the session only
+    assert lines.index('AuthType openid-connect') < lines.index('AuthType auth-openidc')
+
+
+def test_no_token_settings_without_tokens(tmp_path):
+    process, files = run(tmp_path, site(**OIDC))
+    assert files is not None, process.stdout
+    assert not any(line.startswith('OIDCOAuth') or line == 'AuthType auth-openidc' for line in directives(files['access.conf']))
+
+
+@pytest.mark.parametrize('changes', [
+    {'bluebanquise_webui_oidc_jwks_uri': None},
+    {'bluebanquise_webui_oidc_jwks_uri': 'http://idp.example.com/keys'},
+    {'bluebanquise_webui_oidc_client_claim': 'azp"x'},
+])
+def test_identity_provider_token_checks_fail(tmp_path, changes):
+    variables = {key: value for key, value in dict(TOKENS, **changes).items() if value is not None}
+    process, files = run(tmp_path, site(**variables))
+    assert files is None
+    assert 'bluebanquise_webui_oidc_api_tokens is true' in ' '.join(process.stdout.split()), process.stdout
+
+
+def test_local_tokens_in_oidc_mode_are_warned(tmp_path):
+    process, files = run(tmp_path, site(bluebanquise_webui_api_tokens=[{'name': 'backup', 'token_hash': TOKEN_HASH}], **OIDC))
+    assert files is not None, process.stdout
+    assert 'local API tokens are refused' in ' '.join(process.stdout.split())

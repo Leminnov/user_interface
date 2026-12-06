@@ -18,6 +18,7 @@ it last. Checked before by tasks/webui_access_checks.yml.
 RequestHeader unset X-BlueBanquise-Auth early
 RequestHeader unset X-BlueBanquise-User early
 RequestHeader unset X-BlueBanquise-Groups early
+RequestHeader unset X-BlueBanquise-Client early
 {% if bluebanquise_webui_auth | default('local') == 'oidc' %}
 
 # ─── oidc mode: the site's identity provider logs users in (mod_auth_openidc) ──────────────
@@ -37,6 +38,14 @@ OIDCPassUserInfoAs claims
 OIDCSessionInactivityTimeout {{ bluebanquise_webui_oidc_session_idle | default(3600) | int }}
 OIDCSessionMaxDuration {{ bluebanquise_webui_oidc_session_max | default(28800) | int }}
 OIDCCookieSameSite On
+{%   if bluebanquise_webui_oidc_api_tokens | default(false) | bool %}
+# Access tokens of scripts, on the API only (below). The resource server part of mod_auth_openidc
+# is deprecated in favour of mod_oauth2, not packaged everywhere yet: only this file would change.
+OIDCOAuthVerifyJwksUri {{ bluebanquise_webui_oidc_jwks_uri }}
+OIDCOAuthVerifyIssuer {{ bluebanquise_webui_oidc_issuer }}
+OIDCOAuthVerifyAudience "{{ bluebanquise_webui_oidc_api_audience | default(bluebanquise_webui_oidc_client_id) }}"
+OIDCOAuthRemoteUserClaim sub
+{%   endif %}
 
 <Location "{{ webui_path }}/">
   AuthType openid-connect
@@ -51,6 +60,14 @@ OIDCCookieSameSite On
 # page says that the session ended
 <LocationMatch "^{{ webui_path | regex_escape }}/[^/]+/api/">
   OIDCUnAuthAction 401
+{%   if bluebanquise_webui_oidc_api_tokens | default(false) | bool %}
+  # Scripts: an identity provider access token (Authorization: Bearer) instead of a session,
+  # checked against the identity provider's keys, issuer, audience and expiry
+  AuthType auth-openidc
+  RequestHeader set X-BlueBanquise-Auth "token" "expr=%{AUTH_TYPE} == 'oauth20'"
+  RequestHeader set X-BlueBanquise-User "expr=%{reqenv:OIDC_CLAIM_{{ bluebanquise_webui_oidc_user_claim | default('preferred_username') }}}" "expr=%{AUTH_TYPE} == 'oauth20'"
+  RequestHeader set X-BlueBanquise-Client "expr=%{reqenv:OIDC_CLAIM_{{ bluebanquise_webui_oidc_client_claim | default('azp') }}}" "expr=%{AUTH_TYPE} == 'oauth20'"
+{%   endif %}
 </LocationMatch>
 
 # Logged-out page: no login, no cluster data
@@ -72,6 +89,7 @@ Listen 127.0.0.1:{{ bluebanquise_webui_emergency_port | int }}
     RequestHeader set X-BlueBanquise-Auth "local"
     RequestHeader unset X-BlueBanquise-User
     RequestHeader unset X-BlueBanquise-Groups
+    RequestHeader unset X-BlueBanquise-Client
   </Location>
 </VirtualHost>
 {%   endif %}

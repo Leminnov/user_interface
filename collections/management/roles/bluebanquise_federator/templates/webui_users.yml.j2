@@ -28,3 +28,12 @@ users:
 {%   if user['groups'] is defined %}{% set _ = entry.update({'groups': user['groups']}) %}{% endif %}
   {{ user['name'] | to_json }}: {{ entry | to_json }}
 {% endfor %}
+
+# API tokens of scripts (bluebanquise_webui_api_tokens, local mode): only the sha256 of each token,
+# its groups and its last day (UTC)
+tokens:
+{% for token in bluebanquise_webui_api_tokens | default([], true) %}
+  {{ token['name'] | to_json }}: {{ {'token_hash': token['token_hash'], 'groups': token['groups'] | default([]), 'until': (token['until'] | string) if token['until'] is defined and token['until'] is not none else none} | to_json }}
+{% else %}
+  {}
+{% endfor %}

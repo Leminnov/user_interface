@@ -740,7 +740,12 @@ async function fillMyAccess() {
     parts.push(element('h3', 'title is-6 mt-4 mb-2', 'Given by'));
     const list = element('ul', 'webui-access-list');
     for (const binding of me.bindings) {
-      const source = binding.group === null ? 'your user entry' : 'group ' + binding.group;
+      let source = 'your user entry';
+      if (binding.group !== null) {
+        source = 'group ' + binding.group;
+      } else if (binding.client) {
+        source = 'client ' + binding.client;
+      }
       list.appendChild(element('li', '', binding.role + ' on ' + scopeText(binding.scope) + ', from ' + source
         + (binding.until ? ', until ' + binding.until : '')));
     }

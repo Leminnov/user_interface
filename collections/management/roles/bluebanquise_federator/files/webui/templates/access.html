@@ -6,7 +6,9 @@
 <h1 class="title">Access</h1>
 <p class="mb-4">Who can do what in the WebUI. Access is set in the inventory
 (<code>bluebanquise_webui_roles</code>, <code>bluebanquise_webui_bindings</code>) and cannot be
-changed here. Group members come from the users file or, later, from the identity provider.</p>
+changed here. Group members come from the users file or the identity provider; a client is a
+script's identity provider client or local API token, and matches only requests made with a
+token.</p>
 
 <section class="box" aria-labelledby="who-title">
   <h2 class="title is-5" id="who-title">Who can do this on a host?</h2>
@@ -43,7 +45,7 @@ changed here. Group members come from the users file or, later, from the identit
   <table class="table is-fullwidth is-narrow">
     <thead>
       <tr>
-        <th>Group</th>
+        <th>Group or client</th>
         <th>Role</th>
         <th>Permissions</th>
         <th>Hosts</th>
@@ -102,7 +104,7 @@ async function loadAccess() {
   }
   for (const binding of overview.bindings) {
     const row = element('tr', binding.expired ? 'webui-expired' : '');
-    row.appendChild(element('td', '', binding.group));
+    row.appendChild(element('td', '', binding.group !== null ? binding.group : 'client ' + binding.client));
     row.appendChild(element('td', '', binding.role));
     row.appendChild(permissionTags(binding.permissions));
     row.appendChild(element('td', '', scopeText(binding.scope)));
@@ -142,7 +144,9 @@ document.getElementById('who-form').addEventListener('submit', async function (e
   const lines = [];
   lines.push(element('p', 'has-text-weight-semibold', who.permission + ' on ' + who.host));
   lines.push(element('p', '', 'Groups: ' + (who.groups.length > 0 ? who.groups.join(', ') : 'none')));
+  lines.push(element('p', '', 'Clients: ' + (who.clients.length > 0 ? who.clients.join(', ') : 'none')));
   lines.push(element('p', '', 'Local users: ' + (who.users.length > 0 ? who.users.join(', ') : 'none')));
+  lines.push(element('p', '', 'Local API tokens: ' + (who.tokens.length > 0 ? who.tokens.join(', ') : 'none')));
   answer.replaceChildren(...lines);
 });
 

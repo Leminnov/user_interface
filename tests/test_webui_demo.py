@@ -86,8 +86,18 @@ def test_demo_users_in_and_out_of_their_scope(demo, user, method, path, body, ex
 
 def test_demo_access_page_marks_the_expired_binding(demo):
     bindings = demo.get('/webui/cluster/api/access', headers=auth('admin')).get_json()['bindings']
-    assert [(b['group'], b['expired']) for b in bindings] == [
-        ('hpc-ops', False), ('gpu-team', False), ('hw-vendor', False), ('auditors', False), ('old-contractor', True)]
+    assert [(b['group'] or 'client ' + b['client'], b['expired']) for b in bindings] == [
+        ('hpc-ops', False), ('gpu-team', False), ('hw-vendor', False), ('auditors', False), ('old-contractor', True),
+        ('client nightly-drain', False)]
+
+
+def test_demo_api_token(demo):
+    token = {'Authorization': 'Bearer ' + webui_demo.DEMO_TOKEN}
+    me = demo.get('/webui/cluster/api/me', headers=token).get_json()
+    assert me['user'] == 'token:demo-reader' and me['roles'] == ['auditor']
+    assert demo.get('/webui/cluster/api/access', headers=token).status_code == 200
+    assert demo.post('/webui/slurm/api/drain', json={'hosts': 'c001', 'reason': 'demo'}, headers=token).status_code == 403
+    assert demo.get('/webui/cluster/', headers=token).status_code == 401
 
 
 # ─── data kept current ──────────────────────────────────────────────────────────

@@ -29,6 +29,7 @@ makes the packs trust the identity Apache sends. Stop it with Ctrl+C. Without --
 """
 
 import argparse
+import hashlib
 import importlib.machinery
 import importlib.util
 import os
@@ -139,10 +140,17 @@ def user_entry(name, role, groups):
     return entry
 
 
+# A local API token of the demo (public: demo only), in group auditors: reads the summaries and the
+# Access page. curl -H "Authorization: Bearer <DEMO_TOKEN>" http://127.0.0.1:8180/webui/cluster/api/me
+DEMO_TOKEN = 'bbt_demo-reader_' + 'D' * 43
+
+
 def write_users(data):
     data.write('webui/users.yml', {
         'login': {'max_failures': 10, 'failure_window': 300},
         'users': {name: user_entry(name, role, groups) for name, role, groups in USERS},
+        'tokens': {'demo-reader': {'token_hash': 'sha256:' + hashlib.sha256(DEMO_TOKEN.encode()).hexdigest(),
+                                   'groups': ['auditors']}},
     })
     data.folder_path('webui', 'users.d')
     in_30_days = time.strftime('%Y-%m-%d', time.gmtime(time.time() + 30 * 86400))
@@ -154,6 +162,7 @@ def write_users(data):
             {'group': 'hw-vendor', 'role': 'hardware', 'scope': {'groups': [], 'nodesets': ['c[001-004]']}, 'until': in_30_days},
             {'group': 'auditors', 'role': 'auditor', 'scope': 'all', 'until': None},
             {'group': 'old-contractor', 'role': 'operator', 'scope': 'all', 'until': '2026-01-31'},
+            {'client': 'nightly-drain', 'role': 'slurm-operator', 'scope': {'groups': ['fn_gpu'], 'nodesets': []}, 'until': None},
         ],
         'inventory_groups': {'fn_gpu': GPU},
     })
@@ -473,6 +482,7 @@ def main():
                 threading.Thread(target=keep_current, args=(folder,), daemon=True).start()
             print('BlueBanquise WebUI demo: packs on {}/<pack>.sock, authentication {}'.format(args.sockets, args.auth))
             print('Data: {}'.format(folder))
+            print('API token (local mode, demo only): ' + DEMO_TOKEN)
             sys.stdout.flush()
             serve_sockets(apps, args.sockets)
             return
@@ -482,6 +492,7 @@ def main():
         print('BlueBanquise WebUI demo: http://{}:{}/'.format('127.0.0.1' if args.bind == '127.0.0.1' else args.bind, args.port))
         print('Users: ' + ', '.join('{} / {}-pw ({})'.format(name, name, role or 'groups ' + ', '.join(groups))
                                     for name, role, groups in USERS))
+        print('API token: ' + DEMO_TOKEN)
         print('Data: {}{}{}'.format(folder, '' if args.data else ' (removed at exit)',
                                     ', frozen' if args.frozen else ', read times kept current'))
         print('Stop with Ctrl+C')

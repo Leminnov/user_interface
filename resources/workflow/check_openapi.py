@@ -14,6 +14,8 @@ read with the Python ast module (nothing is imported). The check fails when:
   - an operationId is missing, not snake_case, used twice, or not the name of the function of the
     route (the Flask endpoint); a function serving several methods gives <endpoint>_<method>
     (host_maintenance_post, host_maintenance_delete),
+  - the description does not accept Basic and Bearer authentication (security: basicAuth or
+    bearerAuth, http basic and bearer schemes), or an operation overrides it,
   - a pack serving the federator contract (GET /api/summary) has no x-bluebanquise-contract in
     info, or misses one of the shared schemas (SHARED_SCHEMAS), or its shared schemas differ from
     those of the other packs,
@@ -150,6 +152,27 @@ def operations(spec):
     return result
 
 
+# Either authentication: Basic (a user's password) or Bearer (a token of a script)
+SECURITY = [{'basicAuth': []}, {'bearerAuth': []}]
+SECURITY_SCHEMES = {'basicAuth': ('http', 'basic'), 'bearerAuth': ('http', 'bearer')}
+
+
+def check_security(name, spec):
+    """Problems of the authentication of a description: Basic or Bearer for every operation."""
+    problems = []
+    if spec.get('security') != SECURITY:
+        problems.append('{}: security must be {} (Basic or Bearer)'.format(name, SECURITY))
+    schemes = (spec.get('components') or {}).get('securitySchemes') or {}
+    for scheme, (kind, method) in SECURITY_SCHEMES.items():
+        value = schemes.get(scheme) or {}
+        if value.get('type') != kind or str(value.get('scheme', '')).lower() != method:
+            problems.append('{}: components.securitySchemes.{} must be type {}, scheme {}'.format(name, scheme, kind, method))
+    for (method, path), operation in sorted(operations(spec).items()):
+        if 'security' in operation:
+            problems.append('{}: {} {}: overrides security (every operation takes Basic or Bearer)'.format(name, method, path))
+    return problems
+
+
 def check_pack(name, daemon_path, spec_path):
     """Problems of one pack, and its description (None when it can not be read)."""
     problems = []
@@ -175,6 +198,8 @@ def check_pack(name, daemon_path, spec_path):
                 problems.append('{}: invalid OpenAPI at {}: {}'.format(name, location, error.message))
         except Exception as error:
             problems.append('{}: invalid OpenAPI: {}: {}'.format(name, type(error).__name__, error))
+
+    problems.extend(check_security(name, spec))
 
     try:
         routes, levels = read_daemon(daemon_path)
