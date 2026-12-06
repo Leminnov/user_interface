@@ -30,8 +30,9 @@ bluebanquise_supervision_ssh_known_hosts: >-
 bluebanquise_supervision_conf_path: /etc/bluebanquise/bluebanquise-supervision
 bluebanquise_supervision_lib_path: /usr/lib/bluebanquise/bluebanquise-supervision
 
-# WebUI and REST API: the daemon listens on localhost only, Apache serves it under this prefix
-bluebanquise_supervision_api_bind: 127.0.0.1
+# The daemon listens on a Unix socket only Apache and the pack daemons can open (group
+# bluebanquise-webui-proxy, tasks/webui_sockets.yml); Apache serves it under this prefix
+bluebanquise_supervision_api_socket: /run/bluebanquise-webui/supervision.sock
 bluebanquise_supervision_url_prefix: /webui/supervision
 
 bluebanquise_supervision_services:

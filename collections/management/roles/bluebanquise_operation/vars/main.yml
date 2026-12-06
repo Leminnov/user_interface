@@ -21,8 +21,9 @@ bluebanquise_operation_console_path: /var/log/conman
 # Installed by the bluebanquise_power role
 bluebanquise_operation_power_command: /usr/bin/bluebanquise-power
 
-# The daemons listen on localhost only, Apache serves them under this prefix
-bluebanquise_operation_api_bind: 127.0.0.1
+# The daemon listens on a Unix socket only Apache and the pack daemons can open (group
+# bluebanquise-webui-proxy, tasks/webui_sockets.yml); Apache serves it under this prefix
+bluebanquise_operation_api_socket: /run/bluebanquise-webui/operation.sock
 bluebanquise_operation_url_prefix: /webui/operation
 
 bluebanquise_operation_services:

@@ -16,7 +16,7 @@ def render(**values):
     environment = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES), undefined=jinja2.StrictUndefined)
     environment.filters['dirname'] = posixpath.dirname
     environment.filters['bool'] = bool
-    values = dict({'ansible_managed': 'managed', 'bluebanquise_federator_api_port': 8186,
+    values = dict({'ansible_managed': 'managed', 'bluebanquise_federator_api_socket': '/run/bluebanquise-webui/cluster.sock',
                    'bluebanquise_federator_lib_path': '/usr/lib/bluebanquise/bluebanquise-federator'}, **values)
     return environment.get_template('bluebanquise-webui-federator.conf.j2').render(**values)
 

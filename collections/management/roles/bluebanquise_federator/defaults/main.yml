@@ -1,8 +1,4 @@
 ---
-# WebUI daemon. It listens on 127.0.0.1 only: Apache (http_server role) serves it under
-# /webui/cluster/, and redirects /webui/ to it.
-bluebanquise_federator_api_port: 8090
-
 # Packs of the left menu, and of the tiles of the federator. Shared by all WebUI packs of the
 # bluebanquise.management collection: set it once in the inventory, for example in
 # group_vars/all. The federator is the entry named cluster, written first by convention; the order

@@ -1,0 +1,34 @@
+---
+# DUPLICATED FILE: any change made to this file must be made identically in every copy below.
+# Copies:
+#   collections/management/roles/bluebanquise_federator/tasks/webui_sockets.yml
+#   collections/management/roles/bluebanquise_operation/tasks/webui_sockets.yml
+#   collections/management/roles/bluebanquise_slurm/tasks/webui_sockets.yml
+#   collections/management/roles/bluebanquise_supervision/tasks/webui_sockets.yml
+#
+# webui_sockets.yml: the WebUI daemons listen on Unix sockets in /run/bluebanquise-webui, which only
+# the members of bluebanquise-webui-proxy can open: the daemon users and the Apache user
+# (webui_apache.yml). Setgid folder: every socket gets that group; sticky: a daemon can not replace
+# another daemon's socket. Created again at boot by systemd-tmpfiles.
+
+- name: "group <|> Create bluebanquise-webui-proxy group"
+  ansible.builtin.group:
+    name: bluebanquise-webui-proxy
+    system: true
+
+- name: "copy <|> Declare the WebUI sockets folder"
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/bluebanquise-webui.conf
+    content: |
+      #### Blue Banquise file ####
+      ## {{ ansible_managed }}
+      # Unix sockets of the BlueBanquise WebUI daemons: opened by Apache only (group, setgid, sticky)
+      d /run/bluebanquise-webui 3770 root bluebanquise-webui-proxy -
+    owner: root
+    group: root
+    mode: '0644'
+
+# Sets the folder as declared at every run (its mode included)
+- name: "command <|> Create the WebUI sockets folder"
+  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/bluebanquise-webui.conf
+  changed_when: false

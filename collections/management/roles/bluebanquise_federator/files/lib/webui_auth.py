@@ -57,6 +57,19 @@ Logout
   no user. The next page sends them: any other request with the user "logout" gets 401 and the
   login window. Neither counts as a failed login.
 
+Authentication modes (bluebanquise_webui_auth, the auth setting of the pack, given to start()):
+  local  HTTP Basic, the users above (as described here).
+  oidc   Apache logs users in with the site's identity provider (mod_auth_openidc) and sends the
+         identity in headers it sets itself, any copy from the client removed:
+           X-BlueBanquise-Auth: oidc     the normal address: X-BlueBanquise-User (name) and
+                                         X-BlueBanquise-Groups (groups, comma separated) are used,
+                                         no password is read
+           X-BlueBanquise-Auth: local    the emergency listener (127.0.0.1 only, reached through
+                                         SSH): HTTP Basic with the local users, as in local mode,
+                                         each user's use logged as a warning
+         Anything else gets 401. The packs listen on a Unix socket only Apache can open: nobody
+         else can send these headers.
+
 Cross-origin reads (several clusters on one overview, bluebanquise_webui_allowed_origins)
   Packs answer to their own address only, except for the origins (scheme://host[:port]) the
   administrator lists: these may read the routes of CROSS_ORIGIN_ROUTES (read-only summaries),
@@ -97,11 +110,11 @@ In a pack:
   # In a write route, once the action is done ('ok') or refused by the pack ('failed'):
   webui_auth.audit('maintenance.start', hostname, 'ok', message)
 
-  # In main(), before serving (allowed_origins: bluebanquise_webui_allowed_origins):
-  webui_auth.start('supervision', settings.get('allowed_origins'))
+  # In main(), before serving (allowed_origins: bluebanquise_webui_allowed_origins, auth: the mode):
+  webui_auth.start('supervision', settings.get('allowed_origins'), settings.get('auth', 'local'))
 
   # The logged in user, in any route: g.user['name'], g.user['groups']; pages get
-  # webui_auth.role_names() and webui_auth.page_permissions(host)
+  # webui_auth.role_names(), webui_auth.page_permissions(host) and webui_auth.request_mode()
 
 Print the hash of a password, for bluebanquise_webui_users:
   /usr/lib/bluebanquise/venv/bin/python3 webui_auth.py
@@ -179,6 +192,20 @@ UNKNOWN_USER_HASH = generate_password_hash('unknown user')
 # Name of the pack using this module, for audit lines. Set by start().
 pack = None
 
+# Authentication mode of the packs, set by start(): local or oidc (see Authentication modes)
+AUTH_MODES = ('local', 'oidc')
+auth_mode = 'local'
+
+# Headers set by Apache in oidc mode (never trusted in local mode)
+AUTH_HEADER = 'X-BlueBanquise-Auth'
+USER_HEADER = 'X-BlueBanquise-User'
+GROUPS_HEADER = 'X-BlueBanquise-Groups'
+
+# Emergency logins (oidc mode, emergency listener): one warning per user every this many seconds
+EMERGENCY_WARNING_INTERVAL = 600
+emergency_warnings = {}
+emergency_lock = threading.Lock()
+
 # Last users, login settings and access read, and the state of the files they were read from:
 # (files state, users, login settings, access)
 users_cache = (None, {}, None, None)
@@ -205,11 +232,18 @@ failures = collections.OrderedDict()
 failures_lock = threading.Lock()
 
 
-def start(pack_name, origins=None):
+def start(pack_name, origins=None, auth='local'):
     """Called once by the pack, in main(), before serving. origins: the addresses allowed to read
-    the cross-origin routes (bluebanquise_webui_allowed_origins)."""
-    global pack, allowed_origins
+    the cross-origin routes (bluebanquise_webui_allowed_origins); auth: the authentication mode
+    (bluebanquise_webui_auth). An unknown mode is an error: local is used, which asks for a
+    password Apache never sends in oidc mode, so nothing is opened by mistake."""
+    global pack, allowed_origins, auth_mode
     pack = pack_name
+    if auth not in AUTH_MODES:
+        logging.error('Authentication mode %r is not one of %s: local used', auth, ', '.join(AUTH_MODES))
+        auth = 'local'
+    auth_mode = auth
+    logging.info('Authentication mode: %s', auth_mode)
     allowed_origins = read_origins(origins)
     if allowed_origins:
         logging.info('Cross-origin reads allowed from: %s', ', '.join(sorted(allowed_origins)))
@@ -643,11 +677,12 @@ def who_can(permission, hostname):
 # ─── failed logins ──────────────────────────────────────────────────────────────
 
 def client_address():
-    """Address of the client. Behind Apache (the request comes from a loopback address), the last
-    X-Forwarded-For entry, the only one written by Apache: the entries before it come from the
-    client, which can write anything there."""
+    """Address of the client. Behind Apache (the request comes from a loopback address, or through
+    the Unix socket, which waitress reports as localhost), the last X-Forwarded-For entry, the only
+    one written by Apache: the entries before it come from the client, which can write anything
+    there."""
     address = request.remote_addr or ''
-    if address in ('127.0.0.1', '::1') or address.startswith('127.'):
+    if address in ('127.0.0.1', '::1', 'localhost') or address.startswith('127.'):
         forwarded = request.headers.get('X-Forwarded-For', '')
         last = forwarded.split(',')[-1].strip()
         if last != '':
@@ -764,7 +799,15 @@ def check_request(route_permissions):
       403  the user has not the permission of the route, or not on the host of the route, or the
            route has no valid permission in route_permissions
     Every request is checked, even from 127.0.0.1: otherwise any account of the management host
-    could use the API without a password."""
+    could use the API without a password. In oidc mode, the identity Apache sends replaces the
+    password check on the normal address (see Authentication modes)."""
+    if auth_mode == 'oidc':
+        via = request.headers.get(AUTH_HEADER)
+        if via == 'oidc':
+            return check_identity(route_permissions)
+        if via != 'local':
+            # Not from Apache: never a login window, there is no password to give here
+            return Response('Authentication required\n', 401)
     auth = request.authorization
     if auth is None:
         return login_required()
@@ -791,7 +834,45 @@ def check_request(route_permissions):
     if not password_good:
         record_failure(address, name, settings)
         return login_required()
-    user = users[name]
+    if auth_mode == 'oidc':
+        warn_emergency(name)
+    g.auth = 'local'
+    return authorize(name, users[name], access, route_permissions)
+
+
+def check_identity(route_permissions):
+    """oidc mode, normal address: the user and groups Apache sends (after the identity provider's
+    login); no password, no throttling (the identity provider does it)."""
+    name = request.headers.get(USER_HEADER, '').strip()
+    if name == '' or name == '(null)':
+        logging.warning('%s %s: no user name from Apache (claim missing?), refused', request.method, request.path)
+        return Response('Authentication required\n', 401)
+    groups = [group.strip() for group in request.headers.get(GROUPS_HEADER, '').split(',')]
+    groups = tuple(group for group in groups if group not in ('', '(null)'))
+    users, settings, access = load_files()
+    g.auth = 'oidc'
+    return authorize(name, {'role': None, 'groups': groups}, access, route_permissions)
+
+
+def warn_emergency(name):
+    """A local user on the emergency listener in oidc mode: a warning, once per user every
+    EMERGENCY_WARNING_INTERVAL seconds."""
+    now = time.monotonic()
+    with emergency_lock:
+        last = emergency_warnings.get(name)
+        if last is not None and now - last < EMERGENCY_WARNING_INTERVAL:
+            return
+        emergency_warnings[name] = now
+    logging.warning('Emergency login: local user %r on the emergency listener (oidc mode)', name)
+
+
+def request_mode():
+    """How the user of this request logged in: oidc (identity provider) or local (password)."""
+    return getattr(g, 'auth', 'local')
+
+
+def authorize(name, user, access, route_permissions):
+    """The checks of a logged in user: JSON writes, the permission of the route, its host."""
     g.user = {'name': name, 'role': user['role'], 'groups': user['groups']}
     g.bindings = user_bindings(name, user, access)
     g.access = merge_scopes(g.bindings, access)

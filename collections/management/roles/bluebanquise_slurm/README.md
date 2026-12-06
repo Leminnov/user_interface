@@ -181,7 +181,6 @@ curl -u jdoe http://127.0.0.1/webui/slurm/api/jobs/<job>
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `bluebanquise_slurm_api_port` | `8095` | WebUI and REST API daemon port, on `127.0.0.1` |
 | `bluebanquise_slurm_refresh_interval` | `30` | Seconds between two reads of the state of the nodes |
 | `bluebanquise_webui_packs` | Slurm only | Packs of the menu, shared by all packs |
 | `bluebanquise_webui_users` | `[]` | WebUI users, shared by all packs |

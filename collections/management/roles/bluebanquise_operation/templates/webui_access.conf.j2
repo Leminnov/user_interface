@@ -1,0 +1,75 @@
+{#
+DUPLICATED FILE: any change made to this file must be made identically in every copy below.
+Copies:
+  collections/management/roles/bluebanquise_federator/templates/webui_access.conf.j2
+  collections/management/roles/bluebanquise_operation/templates/webui_access.conf.j2
+  collections/management/roles/bluebanquise_slurm/templates/webui_access.conf.j2
+  collections/management/roles/bluebanquise_supervision/templates/webui_access.conf.j2
+
+Login of every WebUI pack, rendered to bluebanquise-webui-access.conf (loaded before the pack
+files) by every pack role from the same variables, so the file is the same whichever role writes
+it last. Checked before by tasks/webui_access_checks.yml.
+#}
+#### Blue Banquise file ####
+## {{ ansible_managed }}
+# Login of the BlueBanquise WebUI packs (/webui/), shared by every pack (bluebanquise_webui_auth).
+# The packs trust three headers, set here only: any copy sent by a client is removed first.
+RequestHeader unset X-BlueBanquise-Auth early
+RequestHeader unset X-BlueBanquise-User early
+RequestHeader unset X-BlueBanquise-Groups early
+{% if bluebanquise_webui_auth | default('local') == 'oidc' %}
+
+# ─── oidc mode: the site's identity provider logs users in (mod_auth_openidc) ──────────────
+OIDCProviderMetadataURL {{ bluebanquise_webui_oidc_issuer | regex_replace('/+$', '') }}/.well-known/openid-configuration
+OIDCClientID "{{ bluebanquise_webui_oidc_client_id }}"
+OIDCClientSecret "{{ bluebanquise_webui_oidc_client_secret }}"
+OIDCCryptoPassphrase "{{ bluebanquise_webui_oidc_crypto_passphrase }}"
+OIDCRedirectURI "{{ bluebanquise_webui_oidc_redirect_uri | default('/webui/oidc-callback') }}"
+OIDCScope "{{ bluebanquise_webui_oidc_scopes | default('openid profile email groups') }}"
+OIDCPKCEMethod S256
+OIDCRemoteUserClaim {{ bluebanquise_webui_oidc_user_claim | default('preferred_username') }}
+# Claims go to the request environment only, never to the packs as headers (OIDC_CLAIM_...)
+OIDCPassClaimsAs environment
+OIDCPassIDTokenAs claims
+OIDCPassUserInfoAs claims
+OIDCSessionInactivityTimeout {{ bluebanquise_webui_oidc_session_idle | default(3600) | int }}
+OIDCSessionMaxDuration {{ bluebanquise_webui_oidc_session_max | default(28800) | int }}
+OIDCCookieSameSite On
+
+<Location "/webui/">
+  AuthType openid-connect
+  Require valid-user
+  # The identity for the packs: the user name claim (REMOTE_USER) and the groups claim
+  RequestHeader set X-BlueBanquise-Auth "oidc"
+  RequestHeader set X-BlueBanquise-User "expr=%{REMOTE_USER}"
+  RequestHeader set X-BlueBanquise-Groups "expr=%{reqenv:OIDC_CLAIM_{{ bluebanquise_webui_oidc_groups_claim | default('groups') }}}"
+</Location>
+
+# API calls of the pages (fetch) can not follow the identity provider's login page: 401, and the
+# page says that the session ended
+<LocationMatch "^/webui/[^/]+/api/">
+  OIDCUnAuthAction 401
+</LocationMatch>
+
+# Logged-out page: no login, no cluster data
+<Location "/webui/logged-out">
+  AuthType None
+  Require all granted
+</Location>
+{%   if bluebanquise_webui_emergency_port | default(none) is not none %}
+
+# ─── emergency listener: local users when the identity provider is down ────────────────────
+# 127.0.0.1 only: reached through SSH (ssh -L {{ bluebanquise_webui_emergency_port }}:127.0.0.1:{{ bluebanquise_webui_emergency_port }} <management host>). The
+# packs ask for a local user's password (HTTP Basic) and log every user as a warning.
+Listen 127.0.0.1:{{ bluebanquise_webui_emergency_port | int }}
+<VirtualHost 127.0.0.1:{{ bluebanquise_webui_emergency_port | int }}>
+  <Location "/webui/">
+    AuthType None
+    Require all granted
+    RequestHeader set X-BlueBanquise-Auth "local"
+    RequestHeader unset X-BlueBanquise-User
+    RequestHeader unset X-BlueBanquise-Groups
+  </Location>
+</VirtualHost>
+{%   endif %}
+{% endif %}

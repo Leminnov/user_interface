@@ -18,6 +18,7 @@ Values given by the pack to every page:
   roles      roles the logged in user has now (webui_auth.role_names())
   allowed    {permission: true or false} for this page, on its host for a host page
              (webui_auth.page_permissions()): pages show only the actions allowed
+  auth_mode  how the user logged in: local (password) or oidc (identity provider), for Log out
   collection_version      version of the WebUI collection (About)
   compatible_bluebanquise range of BlueBanquise core versions this WebUI supports (About)
   webui_clusters          other clusters (bluebanquise_webui_clusters): {name, label, url}
@@ -69,7 +70,7 @@ Values for JavaScript are given in data- attributes of <body>, never inside a <s
     }
   </script>
 </head>
-<body data-script-root="{{ request.script_root }}" data-host="{{ host | default('') }}" data-permissions='{{ allowed | tojson }}'
+<body data-script-root="{{ request.script_root }}" data-host="{{ host | default('') }}" data-permissions='{{ allowed | tojson }}' data-auth="{{ auth_mode | default('local') }}"
       data-collection-version="{{ collection_version or '' }}" data-compatible-bluebanquise="{{ compatible_bluebanquise or '' }}"
       data-packs='{{ packs | tojson }}'>
 

@@ -15,12 +15,15 @@
 - name: command <|> Check Apache configuration for bluebanquise-supervision
   ansible.builtin.command: "{{ bluebanquise_supervision_apache_configtest_command }}"
   changed_when: false
-  listen: service <|> Reload Apache for bluebanquise-supervision
+  listen:
+    - service <|> Reload Apache for bluebanquise-supervision
+    - service <|> Reload Apache for the WebUI
   when:
     - "'service' not in ansible_skip_tags"
     - http_server_start_services | default(bb_start_services) | default(true) | bool
 
 - name: service <|> Reload Apache for bluebanquise-supervision
+  listen: service <|> Reload Apache for the WebUI
   ansible.builtin.service:
     name: "{{ bluebanquise_supervision_apache_service }}"
     state: reloaded

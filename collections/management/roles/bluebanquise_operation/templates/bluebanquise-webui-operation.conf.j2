@@ -1,11 +1,12 @@
 #### Blue Banquise file ####
 ## {{ ansible_managed }}
 # bluebanquise-operation WebUI and REST API, served by Apache under {{ bluebanquise_operation_url_prefix }}/
-# The daemon listens on 127.0.0.1:{{ bluebanquise_operation_api_port }} and checks users itself.
+# The daemon listens on {{ bluebanquise_operation_api_socket }} (only Apache and the pack daemons can
+# open it) and checks users and permissions itself; logins are set in bluebanquise-webui-access.conf.
 
 RedirectMatch "^{{ bluebanquise_operation_url_prefix }}$" "{{ bluebanquise_operation_url_prefix }}/"
-ProxyPass "{{ bluebanquise_operation_url_prefix }}/" "http://127.0.0.1:{{ bluebanquise_operation_api_port }}{{ bluebanquise_operation_url_prefix }}/"
-ProxyPassReverse "{{ bluebanquise_operation_url_prefix }}/" "http://127.0.0.1:{{ bluebanquise_operation_api_port }}{{ bluebanquise_operation_url_prefix }}/"
+ProxyPass "{{ bluebanquise_operation_url_prefix }}/" "unix:{{ bluebanquise_operation_api_socket }}|http://localhost{{ bluebanquise_operation_url_prefix }}/"
+ProxyPassReverse "{{ bluebanquise_operation_url_prefix }}/" "http://localhost{{ bluebanquise_operation_url_prefix }}/"
 {% if bluebanquise_webui_https_only | default(false) | bool %}
 
 # HTTPS only (bluebanquise_webui_https_only): the WebUI password is sent with every request, so

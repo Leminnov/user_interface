@@ -16,12 +16,15 @@
 - name: command <|> Check Apache configuration for bluebanquise-slurm
   ansible.builtin.command: "{{ bluebanquise_slurm_apache_configtest_command }}"
   changed_when: false
-  listen: service <|> Reload Apache for bluebanquise-slurm
+  listen:
+    - service <|> Reload Apache for bluebanquise-slurm
+    - service <|> Reload Apache for the WebUI
   when:
     - "'service' not in ansible_skip_tags"
     - http_server_start_services | default(bb_start_services) | default(true) | bool
 
 - name: service <|> Reload Apache for bluebanquise-slurm
+  listen: service <|> Reload Apache for the WebUI
   ansible.builtin.service:
     name: "{{ bluebanquise_slurm_apache_service }}"
     state: reloaded

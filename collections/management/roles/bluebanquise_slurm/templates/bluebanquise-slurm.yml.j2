@@ -16,8 +16,9 @@ node_command: {{ bluebanquise_slurm_node_command }}
 slurm_user: {{ bluebanquise_slurm_slurm_user }}
 refresh_interval: {{ bluebanquise_slurm_refresh_interval }}
 
-api_bind: {{ bluebanquise_slurm_api_bind }}
-api_port: {{ bluebanquise_slurm_api_port }}
+api_socket: {{ bluebanquise_slurm_api_socket }}
+# Authentication mode of every pack (bluebanquise_webui_auth): local or oidc
+auth: {{ bluebanquise_webui_auth | default('local') | to_json }}
 url_prefix: {{ bluebanquise_slurm_url_prefix }}
 version: {{ bluebanquise_slurm_role_version }}
 # Versions shown in About, and the BlueBanquise range this WebUI supports

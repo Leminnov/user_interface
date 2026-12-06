@@ -1,0 +1,45 @@
+---
+# DUPLICATED FILE: any change made to this file must be made identically in every copy below.
+# Copies:
+#   collections/management/roles/bluebanquise_federator/tasks/webui_apache.yml
+#   collections/management/roles/bluebanquise_operation/tasks/webui_apache.yml
+#   collections/management/roles/bluebanquise_slurm/tasks/webui_apache.yml
+#   collections/management/roles/bluebanquise_supervision/tasks/webui_apache.yml
+#
+# webui_apache.yml: the part of Apache shared by all WebUI packs, written the same by every pack
+# role: the Apache user in bluebanquise-webui-proxy (to open the daemons' sockets), the login
+# (bluebanquise_webui_auth: mod_auth_openidc in oidc mode) and the emergency listener, in
+# bluebanquise-webui-access.conf. Checked before by webui_access_checks.yml. Handlers: every pack
+# role listens to "service <|> Reload Apache for the WebUI".
+
+# The same per OS family in every role (the http_server role's Apache)
+- name: "user <|> Add the Apache user to bluebanquise-webui-proxy"
+  ansible.builtin.user:
+    name: "{{ {'RedHat': 'apache', 'Debian': 'www-data', 'Suse': 'wwwrun'}[ansible_facts.os_family] }}"
+    groups:
+      - bluebanquise-webui-proxy
+    append: true
+  # Apache children take the groups of the user when they start: a reload is enough
+  notify: service <|> Reload Apache for the WebUI
+
+- name: "package <|> Install mod_auth_openidc"
+  ansible.builtin.package:
+    name: "{{ {'RedHat': 'mod_auth_openidc', 'Debian': 'libapache2-mod-auth-openidc', 'Suse': 'apache2-mod_auth_openidc'}[ansible_facts.os_family] }}"
+    state: present
+  when: bluebanquise_webui_auth | default('local') == 'oidc'
+  notify: service <|> Reload Apache for the WebUI
+  tags:
+    - package
+
+# Holds the OIDC client secret and crypto passphrase: readable by root only (Apache reads its
+# configuration as root)
+- name: "template <|> Render the WebUI login configuration of Apache"
+  ansible.builtin.template:
+    src: webui_access.conf.j2
+    dest: "{{ {'RedHat': '/etc/httpd/conf.d', 'Debian': '/etc/apache2/conf-enabled', 'Suse': '/etc/apache2/conf.d'}[ansible_facts.os_family] }}/bluebanquise-webui-access.conf"
+    owner: root
+    group: root
+    mode: '0600'
+  notify: service <|> Reload Apache for the WebUI
+  tags:
+    - template

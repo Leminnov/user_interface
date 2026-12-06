@@ -60,6 +60,11 @@ PLAYBOOK = '''- hosts: localhost
         content: "{{{{ lookup('ansible.builtin.template', '{templates}/webui_access.yml.j2') }}}}"
         dest: {out}/access.yml
         mode: '0600'
+    - name: Apache login file
+      ansible.builtin.copy:
+        content: "{{{{ lookup('ansible.builtin.template', '{templates}/webui_access.conf.j2') }}}}"
+        dest: {out}/access.conf
+        mode: '0600'
 '''
 
 USERS = [
@@ -93,6 +98,7 @@ def run(tmp_path, variables):
     if process.returncode != 0:
         return process, None
     files = {name: yaml.safe_load((out / name).read_text()) for name in ('users.yml', 'access.yml')}
+    files['access.conf'] = (out / 'access.conf').read_text()
     return process, files
 
 
@@ -179,3 +185,151 @@ def test_readme_example_passes_the_checks(tmp_path):
     process, files = run(tmp_path, yaml.safe_load(example))
     assert files is not None, process.stdout
     assert files['access.yml']['inventory_groups'] == {'mg_gpu': ['c003', 'c004'], 'rack_r12': ['c120']}
+
+
+# ─── login mode (specs/webui-oidc-login, specs/webui-emergency-access) ──────────
+
+OIDC = {
+    'bluebanquise_webui_auth': 'oidc',
+    'bluebanquise_webui_https_only': True,
+    'bluebanquise_webui_oidc_issuer': 'https://idp.example.com/realms/hpc/',
+    'bluebanquise_webui_oidc_client_id': 'bluebanquise-webui',
+    'bluebanquise_webui_oidc_client_secret': 's3cret-value',
+    'bluebanquise_webui_oidc_crypto_passphrase': 'a-long-random-passphrase',
+}
+
+
+def directives(text):
+    """Apache directives of a rendered file, comments and blank lines left out."""
+    return [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith('#')]
+
+
+def test_local_mode_apache_file_only_removes_identity_headers(tmp_path):
+    process, files = run(tmp_path, site())
+    assert files is not None, process.stdout
+    assert directives(files['access.conf']) == [
+        'RequestHeader unset X-BlueBanquise-Auth early',
+        'RequestHeader unset X-BlueBanquise-User early',
+        'RequestHeader unset X-BlueBanquise-Groups early',
+    ]
+
+
+def test_oidc_mode_apache_file(tmp_path):
+    process, files = run(tmp_path, site(**OIDC))
+    assert files is not None, process.stdout
+    lines = directives(files['access.conf'])
+    for expected in (
+        'OIDCProviderMetadataURL https://idp.example.com/realms/hpc/.well-known/openid-configuration',
+        'OIDCClientID "bluebanquise-webui"',
+        'OIDCClientSecret "s3cret-value"',
+        'OIDCRedirectURI "/webui/oidc-callback"',
+        'OIDCScope "openid profile email groups"',
+        'OIDCRemoteUserClaim preferred_username',
+        'OIDCPassClaimsAs environment',
+        'OIDCSessionInactivityTimeout 3600',
+        'OIDCSessionMaxDuration 28800',
+        '<Location "/webui/">',
+        'AuthType openid-connect',
+        'RequestHeader set X-BlueBanquise-Auth "oidc"',
+        'RequestHeader set X-BlueBanquise-Groups "expr=%{reqenv:OIDC_CLAIM_groups}"',
+        'OIDCUnAuthAction 401',
+        '<Location "/webui/logged-out">',
+    ):
+        assert expected in lines, expected
+    assert not any(line.startswith('Listen') for line in lines)
+
+
+def test_emergency_listener_on_loopback_only(tmp_path):
+    process, files = run(tmp_path, site(bluebanquise_webui_emergency_port=8443, bluebanquise_webui_oidc_groups_claim='roles', **OIDC))
+    assert files is not None, process.stdout
+    lines = directives(files['access.conf'])
+    assert 'Listen 127.0.0.1:8443' in lines and '<VirtualHost 127.0.0.1:8443>' in lines
+    assert 'RequestHeader set X-BlueBanquise-Auth "local"' in lines
+    assert 'RequestHeader set X-BlueBanquise-Groups "expr=%{reqenv:OIDC_CLAIM_roles}"' in lines
+
+
+def test_emergency_port_in_local_mode_is_warned(tmp_path):
+    process, files = run(tmp_path, site(bluebanquise_webui_emergency_port=8443))
+    assert files is not None, process.stdout
+    assert 'no emergency listener is added' in process.stdout
+    assert not any(line.startswith('Listen') for line in directives(files['access.conf']))
+
+
+@pytest.mark.parametrize('changes, message', [
+    ({'bluebanquise_webui_auth': 'saml'}, 'bluebanquise_webui_auth must be local'),
+    ({'bluebanquise_webui_oidc_issuer': None}, 'set bluebanquise_webui_oidc_issuer'),
+    ({'bluebanquise_webui_oidc_issuer': 'http://idp.example.com'}, 'set bluebanquise_webui_oidc_issuer'),
+    ({'bluebanquise_webui_oidc_client_secret': 'with"quote'}, 'set bluebanquise_webui_oidc_issuer'),
+    ({'bluebanquise_webui_oidc_client_secret': 'with\\backslash'}, 'set bluebanquise_webui_oidc_issuer'),
+    ({'bluebanquise_webui_oidc_crypto_passphrase': 'short'}, 'set bluebanquise_webui_oidc_issuer'),
+    ({'bluebanquise_webui_oidc_scopes': 'profile email'}, 'scopes include openid'),
+    ({'bluebanquise_webui_oidc_groups_claim': 'groups"; Require all granted'}, 'claims are names'),
+    ({'bluebanquise_webui_https_only': False}, 'the session\ncookies would travel unencrypted'),
+    ({'bluebanquise_webui_emergency_port': 'x'}, 'bluebanquise_webui_emergency_port must be a free TCP port'),
+    ({'bluebanquise_webui_emergency_port': 443}, 'bluebanquise_webui_emergency_port must be a free TCP port'),
+])
+def test_oidc_checks_fail(tmp_path, changes, message):
+    variables = dict(OIDC, **changes)
+    variables = {key: value for key, value in variables.items() if value is not None}
+    process, files = run(tmp_path, site(**variables))
+    assert files is None
+    assert ' '.join(message.split()) in ' '.join(process.stdout.split()), process.stdout
+
+
+def test_lab_may_allow_http(tmp_path):
+    variables = dict(OIDC, bluebanquise_webui_https_only=False, bluebanquise_webui_oidc_issuer='http://localhost:5556/dex',
+                     bluebanquise_webui_oidc_allow_http=True)
+    process, files = run(tmp_path, site(**variables))
+    assert files is not None, process.stdout
+
+
+# ─── pack files on the Unix socket (specs/webui-transport-security) ─────────────
+
+PACK_PLAYBOOK = '''- hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Role variables
+      ansible.builtin.include_vars: {role}/defaults/main.yml
+    - name: Role constants
+      ansible.builtin.include_vars: {role}/vars/main.yml
+    - name: OS variables
+      ansible.builtin.include_vars: {role}/vars/Debian.yml
+    - name: Render
+      ansible.builtin.copy:
+        content: "{{{{ lookup('ansible.builtin.template', '{role}/templates/' + item) }}}}"
+        dest: "{out}/{{{{ item }}}}"
+        mode: '0600'
+      loop: {templates}
+'''
+
+PACK_FILES = {
+    'bluebanquise_federator': ('cluster', 'bluebanquise-webui-federator.conf.j2', 'bluebanquise-federator.service.j2', 'bluebanquise-federator.yml.j2'),
+    'bluebanquise_operation': ('operation', 'bluebanquise-webui-operation.conf.j2', 'bluebanquise-operation-api.service.j2', 'bluebanquise-operation.yml.j2'),
+    'bluebanquise_slurm': ('slurm', 'bluebanquise-webui-slurm.conf.j2', 'bluebanquise-slurm-api.service.j2', 'bluebanquise-slurm.yml.j2'),
+    'bluebanquise_supervision': ('supervision', 'bluebanquise-webui-supervision.conf.j2', 'bluebanquise-supervision-api.service.j2', 'bluebanquise-supervision.yml.j2'),
+}
+
+
+@pytest.mark.parametrize('role', sorted(PACK_FILES))
+def test_pack_files_use_the_unix_socket(tmp_path, role):
+    name, apache, service, settings = PACK_FILES[role]
+    out = tmp_path / 'out'
+    out.mkdir()
+    (tmp_path / 'playbook.yml').write_text(PACK_PLAYBOOK.format(role=role_path(role), out=out, templates=json.dumps([apache, service, settings])))
+    env = dict(os.environ, ANSIBLE_NOCOLOR='1', ANSIBLE_LOCALHOST_WARNING='0', ANSIBLE_PYTHON_INTERPRETER=sys.executable,
+               ANSIBLE_HOME=str(tmp_path / 'ansible'))
+    process = subprocess.run([ansible_playbook(), '-i', 'localhost,', str(tmp_path / 'playbook.yml'),
+                              '-e', json.dumps({'bluebanquise_webui_auth': 'oidc', 'bluebanquise_webui_bluebanquise_version': '3.4.1'})],
+                             capture_output=True, text=True, env=env, cwd=str(tmp_path), timeout=300)
+    assert process.returncode == 0, process.stdout
+    socket = '/run/bluebanquise-webui/{}.sock'.format(name)
+    lines = directives((out / apache).read_text())
+    assert 'ProxyPass "/webui/{0}/" "unix:{1}|http://localhost/webui/{0}/"'.format(name, socket) in lines
+    assert 'ProxyPassReverse "/webui/{0}/" "http://localhost/webui/{0}/"'.format(name) in lines
+    assert not any('127.0.0.1' in line for line in lines)
+    unit = (out / service).read_text()
+    assert any(line.startswith('ReadWritePaths=') and '/run/bluebanquise-webui' in line.split('=', 1)[1].split() for line in unit.splitlines())
+    values = yaml.safe_load((out / settings).read_text())
+    assert values['api_socket'] == socket and values['auth'] == 'oidc'
+    assert 'api_port' not in values and 'api_bind' not in values

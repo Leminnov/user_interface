@@ -12,6 +12,7 @@ bluebanquise_federator_user: bluebanquise-federator
 bluebanquise_federator_conf_path: /etc/bluebanquise/bluebanquise-federator
 bluebanquise_federator_lib_path: /usr/lib/bluebanquise/bluebanquise-federator
 
-# The daemon listens on localhost only, Apache serves it under this prefix
-bluebanquise_federator_api_bind: 127.0.0.1
+# The daemon listens on a Unix socket only Apache and the pack daemons can open (group
+# bluebanquise-webui-proxy, tasks/webui_sockets.yml); Apache serves it under this prefix
+bluebanquise_federator_api_socket: /run/bluebanquise-webui/cluster.sock
 bluebanquise_federator_url_prefix: /webui/cluster

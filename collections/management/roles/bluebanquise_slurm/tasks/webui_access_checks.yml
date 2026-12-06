@@ -7,8 +7,10 @@
 #   collections/management/roles/bluebanquise_supervision/tasks/webui_access_checks.yml
 #
 # webui_access_checks.yml: checks of the inventory variables shared by every WebUI pack, before
-# users.yml and access.yml are rendered: users (bluebanquise_webui_users), failed logins settings,
-# custom roles (bluebanquise_webui_roles) and bindings (bluebanquise_webui_bindings). The packs
+# users.yml, access.yml and the Apache login file are rendered: users (bluebanquise_webui_users),
+# failed logins settings, custom roles (bluebanquise_webui_roles), bindings
+# (bluebanquise_webui_bindings) and the login mode (bluebanquise_webui_auth, bluebanquise_webui_oidc_*,
+# bluebanquise_webui_emergency_port). The packs
 # also check both files when they read them, and ignore any invalid entry (logged): these checks
 # stop the play before a mistake reaches them.
 # Permissions: the list of PERMISSIONS in files/lib/webui_auth.py (tests check both are equal).
@@ -156,3 +158,66 @@
   loop_control:
     label: "{{ item.group }}"
   when: item.until is defined and item.until is not none
+
+- name: "assert <|> Check the WebUI login mode"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_auth | default('local') in ['local', 'oidc']
+    fail_msg: "bluebanquise_webui_auth must be local (users and passwords of the inventory) or oidc (the site's identity provider)"
+    quiet: true
+
+# oidc mode: what mod_auth_openidc needs. Values are written between double quotes in the Apache
+# file: no double quote, backslash or line break in them. Session cookies must not travel over
+# plain HTTP, except in a test lab (bluebanquise_webui_oidc_allow_http).
+- name: "assert <|> Check the identity provider settings"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_oidc_issuer is defined and bluebanquise_webui_oidc_issuer is match('^https?://[^\s"\\\\]+$')
+      - bluebanquise_webui_oidc_issuer is match('^https://') or bluebanquise_webui_oidc_allow_http | default(false) | bool
+      - bluebanquise_webui_oidc_client_id | default('') | string is match('^[^"\\\\\n]+$')
+      - bluebanquise_webui_oidc_client_secret | default('') | string is match('^[^"\\\\\n]+$')
+      - bluebanquise_webui_oidc_crypto_passphrase | default('') | string is match('^[^"\\\\\n]{16,}$')
+      - bluebanquise_webui_oidc_scopes | default('openid profile email groups') is match('^[A-Za-z0-9_.:/ -]+$')
+      - (bluebanquise_webui_oidc_scopes | default('openid profile email groups')).split() is contains('openid')
+      - bluebanquise_webui_oidc_user_claim | default('preferred_username') is match('^[A-Za-z0-9_-]+$')
+      - bluebanquise_webui_oidc_groups_claim | default('groups') is match('^[A-Za-z0-9_-]+$')
+      - bluebanquise_webui_oidc_redirect_uri | default('/webui/oidc-callback') is match('^(https?://[^/\s"]+)?/webui/[^\s"]+$')
+      - bluebanquise_webui_oidc_session_idle | default(3600) is integer and bluebanquise_webui_oidc_session_idle | default(3600) > 0
+      - bluebanquise_webui_oidc_session_max | default(28800) is integer and bluebanquise_webui_oidc_session_max | default(28800) > 0
+    fail_msg: >-
+      bluebanquise_webui_auth is oidc: set bluebanquise_webui_oidc_issuer (https://, the identity
+      provider's issuer URL), bluebanquise_webui_oidc_client_id and bluebanquise_webui_oidc_client_secret
+      (the client registered for this WebUI), and bluebanquise_webui_oidc_crypto_passphrase (16
+      characters or more), preferably in an Ansible vault, without double quote, backslash or line
+      break; claims are names (letters, digits, _ -), scopes include openid, the redirect URI is
+      under /webui/, session times are positive numbers of seconds
+    quiet: true
+  when: bluebanquise_webui_auth | default('local') == 'oidc'
+
+- name: "assert <|> Check that the WebUI is HTTPS only in oidc mode"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_https_only | default(false) | bool or bluebanquise_webui_oidc_allow_http | default(false) | bool
+    fail_msg: >-
+      bluebanquise_webui_auth is oidc but bluebanquise_webui_https_only is not set: the session
+      cookies would travel unencrypted. Set up TLS and set bluebanquise_webui_https_only to true
+      (bluebanquise_webui_oidc_allow_http is for test labs only).
+    quiet: true
+  when: bluebanquise_webui_auth | default('local') == 'oidc'
+
+- name: "assert <|> Check the WebUI emergency listener port"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_emergency_port is integer
+      - bluebanquise_webui_emergency_port > 0 and bluebanquise_webui_emergency_port < 65536
+      - bluebanquise_webui_emergency_port not in [80, 443]
+    fail_msg: "bluebanquise_webui_emergency_port must be a free TCP port number (it listens on 127.0.0.1 only), not 80 or 443"
+    quiet: true
+  when: bluebanquise_webui_emergency_port | default(none) is not none
+
+- name: "debug <|> Warn that the emergency listener needs oidc mode"
+  ansible.builtin.debug:
+    msg: "bluebanquise_webui_emergency_port is set, but bluebanquise_webui_auth is local: no emergency listener is added (local users already log in)"
+  when:
+    - bluebanquise_webui_emergency_port | default(none) is not none
+    - bluebanquise_webui_auth | default('local') != 'oidc'

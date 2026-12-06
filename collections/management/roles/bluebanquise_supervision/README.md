@@ -153,8 +153,7 @@ at once, without restarting anything.
 
 ### 4. Serve the WebUI with Apache
 
-The API daemon listens on `127.0.0.1` only (port `bluebanquise_supervision_api_port`, `8091` by
-default). Apache, installed by the `bluebanquise.infrastructure.http_server` role, serves it at
+The API daemon listens on a Unix socket, `/run/bluebanquise-webui/supervision.sock`, that only Apache and the WebUI daemons can open (group `bluebanquise-webui-proxy`). Apache, installed by the `bluebanquise.infrastructure.http_server` role, serves it at
 `http://<management host>/webui/supervision/`. **Apply the `http_server` role on the host before
 this role**, for example in the same playbook:
 
@@ -377,8 +376,7 @@ API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives i
 holds `content_type_overrides: {application/yaml: text/plain}` (the generator does not know YAML
 answers).
 
-Routes below are relative to `http://<management host>/webui/supervision/` (Apache), or to
-`http://127.0.0.1:8091/webui/supervision/` (the daemon itself, from the management host only).
+Routes below are relative to `http://<management host>/webui/supervision/` (Apache).
 All routes need HTTP basic authentication, and a permission (see
 [Access](../bluebanquise_federator/README.md#access)): `GET /api/summary` needs `cluster.read` (the
 cluster overview of the federator), reads `hosts.read`, notes and acknowledgements
@@ -497,9 +495,8 @@ are done under a per-host lock, so the daemons and the command line tool can wor
 
 ## Security
 
-* The API daemon listens on `127.0.0.1` only: from the network, only Apache is reachable. The
-  daemon still checks the user of every request, so that a local account can not use it without a
-  password.
+* The API daemon listens on a Unix socket only Apache and the WebUI daemons can open: no network
+  port, no other local account. It still checks the user of every request.
 * Daemons run as the unprivileged `bluebanquise-supervision` user, never as root. The API and
   exporter services can only write in the data folder (systemd hardening). The probe daemon is not
   hardened the same way, so that actions can use sudo.
@@ -540,7 +537,6 @@ are done under a per-host lock, so the daemons and the command line tool can wor
 | `bluebanquise_supervision_ssh_probe_timeout` | `60` | Timeout of a remote probe, and of the drift data gathering |
 | `bluebanquise_supervision_local_probe_timeout` | `60` | Timeout of a local probe |
 | `bluebanquise_supervision_action_timeout` | `60` | Timeout of an action |
-| `bluebanquise_supervision_api_port` | `8091` | REST API and WebUI port, on `127.0.0.1` |
 | `bluebanquise_webui_packs` | this pack only | Packs of the WebUI left menu: `name`, `label`. Shared by all packs |
 | `bluebanquise_supervision_exporter_bind` / `_exporter_port` | `127.0.0.1` / `9810` | Prometheus exporter address |
 | `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` (`viewer`, `operator`, `admin`) and/or `groups`. Shared by all packs |

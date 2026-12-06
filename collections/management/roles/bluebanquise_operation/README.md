@@ -181,7 +181,6 @@ curl -u jdoe http://127.0.0.1/webui/operation/api/jobs/<job>
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `bluebanquise_operation_api_port` | `8092` | WebUI and REST API daemon port, on `127.0.0.1` |
 | `bluebanquise_operation_status_interval` | `60` | Seconds between two reads of the power state of every host |
 | `bluebanquise_operation_power_parallel` | `16` | `--parallel` of bluebanquise-power: hosts handled at the same time |
 | `bluebanquise_operation_power_delay` | `0` | `--delay` of bluebanquise-power: seconds between two hosts powered on or reset, against the power surge |

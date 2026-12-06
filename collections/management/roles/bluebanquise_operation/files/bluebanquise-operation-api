@@ -28,7 +28,8 @@ WebUI (Jinja pages, Bulma, plain JavaScript using the REST API):
   GET /jobs/<job>    job page: result per host, command and its logs
   GET /static/...    CSS and JavaScript files
 
-The daemon listens on 127.0.0.1 only. Apache serves it under /webui/operation/ (url_prefix of the
+The daemon listens on a Unix socket only Apache can open (/run/bluebanquise-webui/<pack>.sock,
+settings api_socket). Apache serves it under /webui/operation/ (url_prefix of the
 settings): waitress removes this prefix, so the routes above stay as written.
 
 The daemon never talks to a BMC: an action is a job file and a request file, run by the worker
@@ -448,6 +449,7 @@ def page(template, **values):
         pack_menu=[],
         user=g.user['name'],
         roles=webui_auth.role_names(),
+        auth_mode=webui_auth.request_mode(),
         allowed=webui_auth.page_permissions(values.get('host')),
         **values,
     )
@@ -496,9 +498,11 @@ def main():
     app.template_folder = os.path.join(settings['webui_path'], 'templates')
 
     logging.info('bluebanquise-operation-api starting: %d host(s) with a BMC', len(hosts))
-    webui_auth.start('operation', settings.get('allowed_origins'))
-    logging.info('Listening on %s:%d, under %s', settings['api_bind'], settings['api_port'], settings['url_prefix'])
-    serve(app, host=settings['api_bind'], port=settings['api_port'], url_prefix=settings['url_prefix'])
+    webui_auth.start('operation', settings.get('allowed_origins'), settings.get('auth', 'local'))
+    # A Unix socket only Apache and the pack daemons can open (group bluebanquise-webui-proxy, set by
+    # the setgid folder): no network port, no other local account
+    logging.info('Listening on %s, under %s', settings['api_socket'], settings['url_prefix'])
+    serve(app, unix_socket=settings['api_socket'], unix_socket_perms='660', url_prefix=settings['url_prefix'])
 
 
 if __name__ == '__main__':

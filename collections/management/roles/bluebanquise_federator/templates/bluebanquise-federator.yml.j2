@@ -7,8 +7,9 @@ webui_path: {{ bluebanquise_federator_lib_path }}/webui
 # OpenAPI description of the REST API, served at GET /api/openapi.yaml
 openapi_file: {{ bluebanquise_federator_lib_path }}/openapi.yaml
 
-api_bind: {{ bluebanquise_federator_api_bind }}
-api_port: {{ bluebanquise_federator_api_port }}
+api_socket: {{ bluebanquise_federator_api_socket }}
+# Authentication mode of every pack (bluebanquise_webui_auth): local or oidc
+auth: {{ bluebanquise_webui_auth | default('local') | to_json }}
 url_prefix: {{ bluebanquise_federator_url_prefix }}
 version: {{ bluebanquise_federator_role_version }}
 # Versions shown in About, and the BlueBanquise range this WebUI supports

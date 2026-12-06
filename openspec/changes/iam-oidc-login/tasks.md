@@ -2,12 +2,12 @@
 
 ## 1. Unix sockets (both modes)
 
-- [ ] 1.1 Every daemon serves on its Unix socket from the settings (`api_socket`, mode 0660, `url_prefix` kept); `webui_auth.client_address()` treats a socket client (`localhost`) like a loopback one. Verify with unit tests: `main()` calls waitress with the socket and no port, throttling counts the last `X-Forwarded-For` entry of a socket request.
-- [ ] 1.2 Every role: `bluebanquise-webui-proxy` group with the Apache user (per OS) and the daemon user, tmpfiles entry for `/run/bluebanquise-webui` (3770), `ReadWritePaths` in the services, settings with the socket, Apache files proxying to the socket; `_api_port` and `_api_bind` removed from defaults, settings and READMEs. Verify with ansible-lint, the duplicated files check, and a test rendering every pack's Apache file and service from the role templates.
+- [x] 1.1 Every daemon serves on its Unix socket from the settings (`api_socket`, mode 0660, `url_prefix` kept); `webui_auth.client_address()` treats a socket client (`localhost`) like a loopback one. Verify with unit tests: `main()` calls waitress with the socket and no port, throttling counts the last `X-Forwarded-For` entry of a socket request.
+- [x] 1.2 Every role: `bluebanquise-webui-proxy` group with the Apache user (per OS) and the daemon user, tmpfiles entry for `/run/bluebanquise-webui` (3770), `ReadWritePaths` in the services, settings with the socket, Apache files proxying to the socket; `_api_port` and `_api_bind` removed from defaults, settings and READMEs. Verify with ansible-lint, the duplicated files check, and a test rendering every pack's Apache file and service from the role templates.
 
 ## 2. Identity per mode in the packs
 
-- [ ] 2.1 `webui_auth.py`: mode from the settings (`start(..., auth=...)`), identity from the Apache headers in `oidc` mode (`X-BlueBanquise-Auth: oidc`), Basic on the emergency listener (`local`) with the warning once per user and pack every 10 minutes, 401 otherwise; the request's mode given to pages (`data-auth`). Verify with unit tests for each `webui-oidc-login` identity scenario and each `webui-emergency-access` pack-side scenario, and the existing tests unchanged in `local` mode.
+- [x] 2.1 `webui_auth.py`: mode from the settings (`start(..., auth=...)`), identity from the Apache headers in `oidc` mode (`X-BlueBanquise-Auth: oidc`), Basic on the emergency listener (`local`) with the warning once per user and pack every 10 minutes, 401 otherwise; the request's mode given to pages (`data-auth`). Verify with unit tests for each `webui-oidc-login` identity scenario and each `webui-emergency-access` pack-side scenario, and the existing tests unchanged in `local` mode.
 
 ## 3. Apache and role settings
 

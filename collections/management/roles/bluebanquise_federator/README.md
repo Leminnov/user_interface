@@ -32,7 +32,7 @@ It runs one daemon, `bluebanquise-federator`, as the dedicated unprivileged
 ### 1. Apply http_server first
 
 The WebUI is served by the Apache of the `bluebanquise.infrastructure.http_server` role: apply it
-on the host before this role (the role checks it). The daemon itself listens on `127.0.0.1` only.
+on the host before this role (the role checks it). The daemon itself listens on a Unix socket, `/run/bluebanquise-webui/cluster.sock`, that only Apache and the WebUI daemons can open (group `bluebanquise-webui-proxy`): no network port.
 
 ### 2. List the packs
 
@@ -336,7 +336,6 @@ To update Swagger UI (for example after a security release):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `bluebanquise_federator_api_port` | `8090` | WebUI daemon port, on `127.0.0.1` |
 | `bluebanquise_webui_packs` | the federator only | Packs of the menu and of the tiles: `name`, `label`. Shared by all packs |
 | `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` and/or `groups`. Shared by all packs |
 | `bluebanquise_webui_roles` | `{}` | Custom roles: name, list of permissions. Shared by all packs, see [Access](#access) |

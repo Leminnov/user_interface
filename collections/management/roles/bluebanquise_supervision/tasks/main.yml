@@ -34,6 +34,10 @@
     name: bluebanquise-webui
     system: true
 
+# Unix sockets of the WebUI daemons: the bluebanquise-webui-proxy group and its folder
+- name: "include_tasks <|> Create the WebUI sockets folder"
+  ansible.builtin.include_tasks: webui_sockets.yml
+
 - name: "group <|> Create {{ bluebanquise_supervision_user }} group"
   ansible.builtin.group:
     name: "{{ bluebanquise_supervision_user }}"
@@ -47,6 +51,7 @@
     group: "{{ bluebanquise_supervision_user }}"
     groups:
       - bluebanquise-webui
+      - bluebanquise-webui-proxy
     append: true
     system: true
     shell: /usr/sbin/nologin
@@ -357,13 +362,18 @@
     fail_msg: "{{ bluebanquise_supervision_apache_conf_path }} does not exist: apply the http_server role on this host first."
     quiet: true
 
-# On the RedHat family, httpd loads the proxy and headers modules by default. headers sends HSTS
-# when the WebUI is HTTPS only.
+# On the RedHat family, httpd loads the proxy, headers and auth_openidc (once installed) modules by
+# default. headers removes identity headers sent by clients, and sends HSTS when HTTPS only.
+# Shared by all WebUI packs: Apache in the sockets group, the login (bluebanquise_webui_auth) and
+# the emergency listener (bluebanquise-webui-access.conf)
+- name: "include_tasks <|> Apache login settings of the WebUI"
+  ansible.builtin.include_tasks: webui_apache.yml
+
 - name: "apache2_module <|> Enable Apache proxy modules"
   community.general.apache2_module:
     name: "{{ item }}"
     state: present
-  loop: "{{ ['proxy', 'proxy_http'] + (['headers'] if bluebanquise_webui_https_only | default(false) | bool else []) }}"
+  loop: "{{ ['proxy', 'proxy_http', 'headers'] + (['auth_openidc'] if bluebanquise_webui_auth | default('local') == 'oidc' else []) }}"
   when: ansible_facts.os_family != 'RedHat'
   notify: service <|> Reload Apache for bluebanquise-supervision
 

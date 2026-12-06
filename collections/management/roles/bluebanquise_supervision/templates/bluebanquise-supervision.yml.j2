@@ -23,8 +23,9 @@ ssh_probe_timeout: {{ bluebanquise_supervision_ssh_probe_timeout }}
 local_probe_timeout: {{ bluebanquise_supervision_local_probe_timeout }}
 action_timeout: {{ bluebanquise_supervision_action_timeout }}
 
-api_bind: {{ bluebanquise_supervision_api_bind }}
-api_port: {{ bluebanquise_supervision_api_port }}
+api_socket: {{ bluebanquise_supervision_api_socket }}
+# Authentication mode of every pack (bluebanquise_webui_auth): local or oidc
+auth: {{ bluebanquise_webui_auth | default('local') | to_json }}
 url_prefix: {{ bluebanquise_supervision_url_prefix }}
 version: {{ bluebanquise_supervision_role_version }}
 # Versions shown in About, and the BlueBanquise range this WebUI supports

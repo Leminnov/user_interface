@@ -25,8 +25,9 @@ bluebanquise_slurm_node_command: /usr/lib/bluebanquise/bluebanquise-slurm/blueba
 # SlurmUser of slurm.conf (slurm role)
 bluebanquise_slurm_slurm_user: slurm
 
-# The API daemon listens on localhost only, Apache serves it under this prefix
-bluebanquise_slurm_api_bind: 127.0.0.1
+# The daemon listens on a Unix socket only Apache and the pack daemons can open (group
+# bluebanquise-webui-proxy, tasks/webui_sockets.yml); Apache serves it under this prefix
+bluebanquise_slurm_api_socket: /run/bluebanquise-webui/slurm.sock
 bluebanquise_slurm_url_prefix: /webui/slurm
 
 bluebanquise_slurm_services:
