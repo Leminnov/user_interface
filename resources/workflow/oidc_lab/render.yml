@@ -1,0 +1,39 @@
+---
+# Renders the Apache files of the OIDC lab from the role templates, after the roles' own checks of
+# the login settings (tasks/webui_access_checks.yml). Run by lab.sh:
+#   ansible-playbook -i localhost, -c local render.yml -e lab_out=<folder> [-e lab_idle=<seconds>]
+- name: Render the lab Apache files
+  hosts: localhost
+  gather_facts: false
+  vars:
+    lab_roles: "{{ playbook_dir }}/../../../collections/management/roles"
+    lab_idle: 3600
+    bluebanquise_webui_auth: oidc
+    bluebanquise_webui_oidc_issuer: http://localhost:5556/dex
+    bluebanquise_webui_oidc_client_id: bluebanquise-webui
+    bluebanquise_webui_oidc_client_secret: lab-client-secret
+    bluebanquise_webui_oidc_crypto_passphrase: lab-crypto-passphrase-0123456789
+    bluebanquise_webui_oidc_allow_http: true
+    bluebanquise_webui_oidc_session_idle: "{{ lab_idle | int }}"
+    bluebanquise_webui_emergency_port: 8443
+  tasks:
+    - name: Check the login settings as the roles do
+      ansible.builtin.import_tasks: ../../../collections/management/roles/bluebanquise_federator/tasks/webui_access_checks.yml
+
+    - name: Output folder
+      ansible.builtin.file:
+        path: "{{ lab_out }}/conf"
+        state: directory
+        mode: '0755'
+
+    - name: Shared login file
+      ansible.builtin.template:
+        src: "{{ lab_roles }}/bluebanquise_federator/templates/webui_access.conf.j2"
+        dest: "{{ lab_out }}/conf/bluebanquise-webui-access.conf"
+        mode: '0644'
+
+    - name: Pack files
+      ansible.builtin.include_tasks: render_pack.yml
+      loop: [federator, operation, slurm, supervision]
+      loop_control:
+        loop_var: lab_pack

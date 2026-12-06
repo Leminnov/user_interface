@@ -276,6 +276,24 @@ def test_oidc_checks_fail(tmp_path, changes, message):
     assert ' '.join(message.split()) in ' '.join(process.stdout.split()), process.stdout
 
 
+@pytest.mark.parametrize('uri, ok', [('https://hpc.example.com/webui/oidc-callback', True),
+                                     ('https://hpc.example.com/webui/other', False),
+                                     ('https://evil.example.com/webui/oidc-callback?x=1', False)])
+def test_redirect_uri_is_the_callback_of_the_webui(tmp_path, uri, ok):
+    process, files = run(tmp_path, site(bluebanquise_webui_oidc_redirect_uri=uri, **OIDC))
+    assert (files is not None) == ok, process.stdout
+    if ok:
+        assert 'OIDCRedirectURI "{}"'.format(uri) in directives(files['access.conf'])
+
+
+def test_other_webui_path(tmp_path):
+    process, files = run(tmp_path, site(bluebanquise_webui_path='/hpc1/webui', **OIDC))
+    assert files is not None, process.stdout
+    lines = directives(files['access.conf'])
+    assert '<Location "/hpc1/webui/">' in lines and 'OIDCRedirectURI "/hpc1/webui/oidc-callback"' in lines
+    assert '<LocationMatch "^/hpc1/webui/[^/]+/api/">' in lines and '<Location "/hpc1/webui/logged-out">' in lines
+
+
 def test_lab_may_allow_http(tmp_path):
     variables = dict(OIDC, bluebanquise_webui_https_only=False, bluebanquise_webui_oidc_issuer='http://localhost:5556/dex',
                      bluebanquise_webui_oidc_allow_http=True)

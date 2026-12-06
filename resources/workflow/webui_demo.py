@@ -13,6 +13,7 @@ never show it as old data; --frozen writes the data once and never updates it.
 Run from the root of the repository, with the packages of tests/requirements.txt:
   python3 resources/workflow/webui_demo.py [--port 8180] [--bind 127.0.0.1] [--data <folder>] [--frozen]
                                             [--peer <WebUI URL of another demo>] [--bluebanquise-version X.Y.Z]
+                                            [--sockets <folder>] [--auth local|oidc]
 then open http://127.0.0.1:8180/ and log in with one of:
   admin   / admin-pw    (admin)
   op      / op-pw       (operator: every page and action)
@@ -21,7 +22,9 @@ then open http://127.0.0.1:8180/ and log in with one of:
   vendor  / vendor-pw   (group hw-vendor: power, boot and consoles of c[001-004], for 30 days)
   auditor / auditor-pw  (group auditors: cluster overview and the Access page)
 Two demos started with --peer pointing at each other show each other as an other cluster (see
-"Several clusters" in the federator README). Stop it with Ctrl+C. Without --data, the data goes to a temporary folder, removed at exit; with
+"Several clusters" in the federator README). --sockets serves each pack on <folder>/<pack>.sock instead,
+as on a cluster, for an Apache in front (the OIDC lab, resources/workflow/oidc_lab/), and --auth oidc
+makes the packs trust the identity Apache sends. Stop it with Ctrl+C. Without --data, the data goes to a temporary folder, removed at exit; with
 --data, the folder is kept, and its data is created again at each start.
 """
 
@@ -63,7 +66,8 @@ USERS = [('admin', 'admin', []), ('op', 'operator', []), ('view', 'viewer', []),
          ('gpu', None, ['gpu-team']), ('vendor', None, ['hw-vendor']), ('auditor', None, ['auditors'])]
 
 # Custom roles and bindings (bluebanquise_webui_roles, bluebanquise_webui_bindings, as rendered in
-# access.yml). The vendor binding ends in 30 days, the old contractor one is over.
+# access.yml). hpc-ops has no demo user here: its members come from an identity provider (the OIDC
+# lab). The vendor binding ends in 30 days, the old contractor one is over.
 ACCESS_ROLES = {
     'slurm-operator': ['cluster.read', 'hosts.read', 'slurm.drain'],
     'hardware': ['cluster.read', 'hosts.read', 'operation.console', 'operation.power', 'operation.boot'],
@@ -145,6 +149,7 @@ def write_users(data):
     data.write('webui/access.yml', {
         'roles': ACCESS_ROLES,
         'bindings': [
+            {'group': 'hpc-ops', 'role': 'operator', 'scope': 'all', 'until': None},
             {'group': 'gpu-team', 'role': 'slurm-operator', 'scope': {'groups': ['fn_gpu'], 'nodesets': []}, 'until': None},
             {'group': 'hw-vendor', 'role': 'hardware', 'scope': {'groups': [], 'nodesets': ['c[001-004]']}, 'until': in_30_days},
             {'group': 'auditors', 'role': 'auditor', 'scope': 'all', 'until': None},
@@ -354,13 +359,33 @@ def peer_settings(peer):
     return {'clusters': [{'name': 'peer', 'label': 'Peer cluster ({})'.format(parts.netloc), 'url': url}], 'allowed_origins': [origin]}
 
 
-def build_app(folder, peer=None, bluebanquise_version=None, cluster_label=None):
+def build_app(folder, peer=None, bluebanquise_version=None, cluster_label=None, auth='local'):
     """Write the demo data in folder, and return one WSGI application serving every pack under
     /webui/<pack>/ (/ and /webui/ open the cluster overview, and /webui/logged-out is the
     logged-out page, as the federator Apache snippet does). peer: the WebUI base URL of another
     demo, shown as an other cluster and allowed to read the summaries; bluebanquise_version: the
     BlueBanquise core version this demo reports; cluster_label: this demo's name in the cluster
-    list."""
+    list; auth: the authentication mode of the packs (local or oidc)."""
+    apps = build_packs(folder, peer, bluebanquise_version, cluster_label, auth)
+    logged_out = os.path.abspath(os.path.join(ROLES, 'bluebanquise_federator', 'files', 'public', 'logged-out.html'))
+
+    def root(environ, start_response):
+        if environ.get('PATH_INFO', '/') in ('/', '/webui', '/webui/'):
+            return redirect('/webui/cluster/')(environ, start_response)
+        # As the federator Apache snippet: the logged-out page, static, without login
+        if environ.get('PATH_INFO') == '/webui/logged-out':
+            with open(logged_out, 'rb') as f:
+                page = f.read()
+            start_response('200 OK', [('Content-Type', 'text/html; charset=utf-8')])
+            return [page]
+        start_response('404 Not Found', [('Content-Type', 'text/plain')])
+        return [b'Not found: the WebUI is under /webui/\n']
+
+    return DispatcherMiddleware(root, apps)
+
+
+def build_packs(folder, peer=None, bluebanquise_version=None, cluster_label=None, auth='local'):
+    """Write the demo data in folder, and return the pack applications: {'/webui/<pack>': app}."""
     every_pack_extra = peer_settings(peer)
     if cluster_label:
         every_pack_extra['cluster_label'] = cluster_label
@@ -379,6 +404,7 @@ def build_app(folder, peer=None, bluebanquise_version=None, cluster_label=None):
         module.webui_auth.USERS_FOLDER = data.folder_path('webui', 'users.d')
         module.webui_auth.ACCESS_FILE = data.path('webui', 'access.yml')
         module.webui_auth.pack = prefix
+        module.webui_auth.auth_mode = auth
         hosts, settings = pack_data[role]
         files = os.path.abspath(os.path.join(ROLES, role, 'files'))
         module.settings = dict({'version': 'demo', 'webui_packs': MENU, 'webui_path': os.path.join(files, 'webui'),
@@ -391,22 +417,21 @@ def build_app(folder, peer=None, bluebanquise_version=None, cluster_label=None):
         module.hosts = hosts
         module.app.template_folder = os.path.join(files, 'webui', 'templates')
         apps['/webui/' + prefix] = module.app
+    return apps
 
-    logged_out = os.path.abspath(os.path.join(ROLES, 'bluebanquise_federator', 'files', 'public', 'logged-out.html'))
 
-    def root(environ, start_response):
-        if environ.get('PATH_INFO', '/') in ('/', '/webui', '/webui/'):
-            return redirect('/webui/cluster/')(environ, start_response)
-        # As the federator Apache snippet: the logged-out page, static, without login
-        if environ.get('PATH_INFO') == '/webui/logged-out':
-            with open(logged_out, 'rb') as f:
-                page = f.read()
-            start_response('200 OK', [('Content-Type', 'text/html; charset=utf-8')])
-            return [page]
-        start_response('404 Not Found', [('Content-Type', 'text/plain')])
-        return [b'Not found: the WebUI is under /webui/\n']
-
-    return DispatcherMiddleware(root, apps)
+def serve_sockets(apps, sockets):
+    """Serve each pack on <sockets>/<pack>.sock (mode 0660), as on a cluster: Apache in front
+    proxies /webui/<pack>/ to it and the pack removes the prefix. Returns when one server stops."""
+    threads = []
+    for prefix, app in apps.items():
+        path = os.path.join(sockets, prefix.rsplit('/', 1)[1] + '.sock')
+        thread = threading.Thread(target=serve, args=(app,), daemon=True,
+                                  kwargs={'unix_socket': path, 'unix_socket_perms': '660', 'url_prefix': prefix, 'threads': 4})
+        thread.start()
+        threads.append(thread)
+    while all(thread.is_alive() for thread in threads):
+        time.sleep(1)
 
 
 def main():
@@ -421,7 +446,13 @@ def main():
                              'allowed to read the summaries (run the other demo with --peer pointing here)')
     parser.add_argument('--bluebanquise-version', default=None,
                         help='BlueBanquise core version this demo reports (default {})'.format(DEMO_BLUEBANQUISE_VERSION))
+    parser.add_argument('--sockets', default=None,
+                        help='Serve each pack on <folder>/<pack>.sock for an Apache in front, instead of --port')
+    parser.add_argument('--auth', default='local', choices=['local', 'oidc'],
+                        help='Authentication mode of the packs (oidc: the identity Apache sends, needs --sockets)')
     args = parser.parse_args()
+    if args.auth == 'oidc' and not args.sockets:
+        parser.error('--auth oidc needs --sockets: only an Apache in front can send the identity')
 
     if not os.path.isdir(ROLES):
         print('Error: run this script from the root of the repository (no {} folder here)'.format(ROLES))
@@ -434,8 +465,18 @@ def main():
     if args.data:
         os.makedirs(folder, exist_ok=True)
     try:
-        app = build_app(folder, peer=args.peer, bluebanquise_version=args.bluebanquise_version,
-                        cluster_label='Demo cluster ({}:{})'.format('localhost' if args.bind == '127.0.0.1' else args.bind, args.port) if args.peer else None)
+        cluster_label = 'Demo cluster ({}:{})'.format('localhost' if args.bind == '127.0.0.1' else args.bind, args.port) if args.peer else None
+        if args.sockets:
+            apps = build_packs(folder, peer=args.peer, bluebanquise_version=args.bluebanquise_version,
+                               cluster_label=cluster_label, auth=args.auth)
+            if not args.frozen:
+                threading.Thread(target=keep_current, args=(folder,), daemon=True).start()
+            print('BlueBanquise WebUI demo: packs on {}/<pack>.sock, authentication {}'.format(args.sockets, args.auth))
+            print('Data: {}'.format(folder))
+            sys.stdout.flush()
+            serve_sockets(apps, args.sockets)
+            return
+        app = build_app(folder, peer=args.peer, bluebanquise_version=args.bluebanquise_version, cluster_label=cluster_label)
         if not args.frozen:
             threading.Thread(target=keep_current, args=(folder,), daemon=True).start()
         print('BlueBanquise WebUI demo: http://{}:{}/'.format('127.0.0.1' if args.bind == '127.0.0.1' else args.bind, args.port))

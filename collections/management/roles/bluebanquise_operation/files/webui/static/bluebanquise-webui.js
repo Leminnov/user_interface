@@ -26,6 +26,13 @@ const SCRIPT_ROOT = document.body.dataset.scriptRoot;
 const HOST = document.body.dataset.host;
 const PERMISSIONS = JSON.parse(document.body.dataset.permissions || '{}');
 
+// How the user logged in: local (a password, kept by the browser) or oidc (the site's identity
+// provider, a session of Apache's mod_auth_openidc)
+const AUTH = document.body.dataset.auth || 'local';
+
+// The folder of every pack (/webui), from this pack's prefix (/webui/slurm)
+const PACKS_ROOT = SCRIPT_ROOT.substring(0, SCRIPT_ROOT.lastIndexOf('/'));
+
 
 // True when the user has this permission on this page (on its host for a host page)
 function allowed(permission) {
@@ -70,7 +77,14 @@ async function apiRequest(method, path, body) {
     if (data !== null && data.error) {
       message = data.error;
     }
-    showNotification('is-danger', message);
+    if (response.status === 401 && AUTH === 'oidc') {
+      // Apache answers 401 to an API call once the session ended (idle, too long, logged out
+      // elsewhere): a page can not follow the identity provider's login from a fetch
+      message = 'Your session ended';
+      showSessionEnded();
+    } else {
+      showNotification('is-danger', message);
+    }
     throw new Error(message);
   }
 
@@ -218,6 +232,25 @@ function timeElement(value) {
 
 // Show a message in the top right corner. type: is-success, is-danger, is-warning, is-info.
 // Success messages close after 5 seconds, others after 15 seconds.
+// Once: the session ended (oidc mode), with a button loading the page again, which goes through
+// the identity provider's login
+let sessionEndedShown = false;
+
+function showSessionEnded() {
+  if (sessionEndedShown) {
+    return;
+  }
+  sessionEndedShown = true;
+  const box = element('div', 'notification is-warning webui-session-ended');
+  box.appendChild(element('span', null, 'Your session ended: the page can not read new data. '));
+  const again = element('button', 'button is-small ml-2', 'Log in again');
+  again.addEventListener('click', function () {
+    window.location.reload();
+  });
+  box.appendChild(again);
+  document.getElementById('notifications').appendChild(box);
+}
+
 function showNotification(type, message) {
   const box = element('div', 'notification ' + type);
   const close = element('button', 'delete');
@@ -424,13 +457,29 @@ function forgetCredentials(then) {
   request.send();
 }
 
+// oidc mode: mod_auth_openidc ends the session at its redirect URI (<packs root>/oidc-callback),
+// then sends the browser to the identity provider's logout, which comes back to the given page
+function identityProviderLogout(page) {
+  const back = window.location.origin + PACKS_ROOT + '/' + page;
+  window.location.href = window.location.origin + PACKS_ROOT + '/oidc-callback?logout=' + encodeURIComponent(back);
+}
+
 function switchUser() {
+  if (AUTH === 'oidc') {
+    // Back to the overview: a new login, maybe as another user
+    identityProviderLogout('cluster/');
+    return;
+  }
   forgetCredentials(function () {
     window.location.href = './';
   });
 }
 
 function logOut() {
+  if (AUTH === 'oidc') {
+    identityProviderLogout('logged-out');
+    return;
+  }
   forgetCredentials(function () {
     window.location.href = new URL('../logged-out', document.baseURI).href;
   });
@@ -533,8 +582,19 @@ async function showClusterState(item, login) {
   connect.classList.toggle('is-hidden', !answer.notConnected);
 }
 
+// oidc mode: the other clusters' states need single sign-on across clusters (a later change): the
+// list gives links only, and reads nothing
 const clusterSwitch = document.getElementById('cluster-switch');
-if (clusterSwitch) {
+if (clusterSwitch && AUTH === 'oidc') {
+  for (const item of clusterSwitch.querySelectorAll('.webui-cluster-item')) {
+    const status = item.querySelector('.webui-cluster-status');
+    status.dataset.state = 'unknown';
+    status.textContent = 'not read';
+    status.title = 'You logged in through the identity provider: other clusters can not be read yet (needs single sign-on across clusters). Open the link.';
+    status.setAttribute('aria-label', status.title);
+    item.querySelector('.webui-cluster-connect').classList.add('is-hidden');
+  }
+} else if (clusterSwitch) {
   clusterSwitch.addEventListener('toggle', function () {
     if (clusterSwitch.open) {
       for (const item of clusterSwitch.querySelectorAll('.webui-cluster-item')) {
@@ -554,6 +614,13 @@ if (clusterSwitch) {
 // not connected to is one row, pointing to Connect in the cluster list of the top bar.
 async function aboutClusters(clusters, range) {
   const rows = [];
+  if (AUTH === 'oidc') {
+    // No cross-cluster read with an identity provider login yet
+    for (const cluster of clusters) {
+      rows.push(aboutRow(cluster.label, {}, {level: 'warning', text: 'not read: needs single sign-on across clusters'}));
+    }
+    return rows;
+  }
   for (const cluster of clusters) {
     const packs = await clusterRead(cluster.url + 'cluster/api/packs', false);
     if (!packs.ok) {

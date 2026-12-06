@@ -1,0 +1,45 @@
+# Dex for the OIDC lab: the identity provider the WebUI logs in with, in front of the LDAP server
+# (glauth), as for a site with only LDAP (federator README, "Sites with only LDAP"). Lab only.
+issuer: http://localhost:5556/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+logger:
+  level: info
+oauth2:
+  skipApprovalScreen: true
+  responseTypes: [code]
+staticClients:
+  - id: bluebanquise-webui
+    name: BlueBanquise WebUI (lab)
+    secret: lab-client-secret
+    redirectURIs:
+      - http://localhost:8280/webui/oidc-callback
+connectors:
+  - type: ldap
+    id: ldap
+    name: LDAP
+    config:
+      host: localhost:3893
+      insecureNoSSL: true
+      bindDN: cn=dex,ou=svcaccts,ou=users,dc=lab,dc=bluebanquise
+      bindPW: dex-pw
+      usernamePrompt: User
+      userSearch:
+        baseDN: ou=users,dc=lab,dc=bluebanquise
+        filter: "(objectClass=posixAccount)"
+        username: cn
+        idAttr: uidNumber
+        emailAttr: mail
+        nameAttr: cn
+        preferredUsernameAttr: cn
+      # glauth lists the members of a group by DN (groupOfUniqueNames, uniqueMember); OpenLDAP and
+      # FreeIPA sites often use groupOfNames and member, Active Directory member
+      groupSearch:
+        baseDN: ou=groups,dc=lab,dc=bluebanquise
+        filter: "(objectClass=groupOfUniqueNames)"
+        userMatchers:
+          - userAttr: DN
+            groupAttr: uniqueMember
+        nameAttr: ou

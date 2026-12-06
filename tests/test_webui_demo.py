@@ -87,7 +87,7 @@ def test_demo_users_in_and_out_of_their_scope(demo, user, method, path, body, ex
 def test_demo_access_page_marks_the_expired_binding(demo):
     bindings = demo.get('/webui/cluster/api/access', headers=auth('admin')).get_json()['bindings']
     assert [(b['group'], b['expired']) for b in bindings] == [
-        ('gpu-team', False), ('hw-vendor', False), ('auditors', False), ('old-contractor', True)]
+        ('hpc-ops', False), ('gpu-team', False), ('hw-vendor', False), ('auditors', False), ('old-contractor', True)]
 
 
 # ─── data kept current ──────────────────────────────────────────────────────────

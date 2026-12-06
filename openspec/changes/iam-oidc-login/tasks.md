@@ -11,7 +11,7 @@
 
 ## 3. Apache and role settings
 
-- [ ] 3.1 New duplicated template `webui_access.conf.j2` (header removal, OIDC settings, protected `/webui/`, 401 for API calls, logged-out exception, emergency listener), rendered by every role; the package and the modules installed and enabled in `oidc` mode; the settings checked (`webui-oidc-login`, HTTPS only unless the lab opt-out). Verify with `tests/test_webui_access_role.py` extended (rendered file for each mode, each failing check) and `apachectl configtest` of the rendered files in the lab container.
+- [x] 3.1 New duplicated template `webui_access.conf.j2` (header removal, OIDC settings, protected `/webui/`, 401 for API calls, logged-out exception, emergency listener), rendered by every role; the package and the modules installed and enabled in `oidc` mode; the settings checked (`webui-oidc-login`, HTTPS only unless the lab opt-out). Verify with `tests/test_webui_access_role.py` extended (rendered file for each mode, each failing check) and `apachectl configtest` of the rendered files in the lab container.
 
 ## 4. Pages
 
@@ -19,6 +19,6 @@
 
 ## 5. Lab and verification
 
-- [ ] 5.1 `webui_demo.py --sockets DIR --auth oidc|local`; `resources/workflow/oidc_lab/` (glauth, Dex, Debian Apache container, rendered Apache files, start and stop script, README). Verify the lab starts, `apachectl configtest` passes, and a scripted Dex login reaches the cluster overview.
-- [ ] 5.2 Browser checks in the lab (Chromium): login through Dex, groups from LDAP giving the bindings' access, forged identity headers ignored, idle session ending with the session-ended message on the next API call, Log out ending the IdP session, Switch user, cluster list links only, emergency listener with a local user from inside the pod and refusing on the normal address, local users refused on the normal address. Verify all pass.
+- [x] 5.1 `webui_demo.py --sockets DIR --auth oidc|local`; `resources/workflow/oidc_lab/` (glauth, Dex, Debian Apache container, rendered Apache files, start and stop script, README). Verify the lab starts, `apachectl configtest` passes, and a scripted Dex login reaches the cluster overview.
+- [x] 5.2 Browser checks in the lab (Chromium): login through Dex, groups from LDAP giving the bindings' access, forged identity headers ignored, idle session ending with the session-ended message on the next API call, Log out ending the IdP session, Switch user, cluster list links only, emergency listener with a local user from inside the pod and refusing on the normal address, local users refused on the normal address. Verify all pass.
 - [ ] 5.3 Documentation: federator README (oidc mode, IdP client setup for Keycloak and Entra ID, Dex for LDAP-only sites, emergency access through SSH, migration), changelog. Then full verification: unit tests on Python 3.13 and 3.9, flake8, yamllint, ansible-lint, OpenAPI and duplicated files checks, the earlier browser checks in `local` mode. Verify all pass.

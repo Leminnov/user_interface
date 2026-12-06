@@ -1,0 +1,12 @@
+---
+# One pack's Apache file, with its role's variables (render.yml)
+- name: "Variables of bluebanquise_{{ lab_pack }}"
+  ansible.builtin.include_vars:
+    file: "{{ lab_roles }}/bluebanquise_{{ lab_pack }}/{{ item }}"
+  loop: [defaults/main.yml, vars/main.yml, vars/Debian.yml]
+
+- name: "Apache file of bluebanquise_{{ lab_pack }}"
+  ansible.builtin.template:
+    src: "{{ lab_roles }}/bluebanquise_{{ lab_pack }}/templates/bluebanquise-webui-{{ lab_pack }}.conf.j2"
+    dest: "{{ lab_out }}/conf/bluebanquise-webui-{{ lab_pack }}.conf"
+    mode: '0644'

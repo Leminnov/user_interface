@@ -10,9 +10,10 @@ Login of every WebUI pack, rendered to bluebanquise-webui-access.conf (loaded be
 files) by every pack role from the same variables, so the file is the same whichever role writes
 it last. Checked before by tasks/webui_access_checks.yml.
 #}
+{% set webui_path = bluebanquise_webui_path | default('/webui') | regex_replace('/+$', '') %}
 #### Blue Banquise file ####
 ## {{ ansible_managed }}
-# Login of the BlueBanquise WebUI packs (/webui/), shared by every pack (bluebanquise_webui_auth).
+# Login of the BlueBanquise WebUI packs ({{ webui_path }}/), shared by every pack (bluebanquise_webui_auth).
 # The packs trust three headers, set here only: any copy sent by a client is removed first.
 RequestHeader unset X-BlueBanquise-Auth early
 RequestHeader unset X-BlueBanquise-User early
@@ -24,7 +25,8 @@ OIDCProviderMetadataURL {{ bluebanquise_webui_oidc_issuer | regex_replace('/+$',
 OIDCClientID "{{ bluebanquise_webui_oidc_client_id }}"
 OIDCClientSecret "{{ bluebanquise_webui_oidc_client_secret }}"
 OIDCCryptoPassphrase "{{ bluebanquise_webui_oidc_crypto_passphrase }}"
-OIDCRedirectURI "{{ bluebanquise_webui_oidc_redirect_uri | default('/webui/oidc-callback') }}"
+# Fixed path (the pages log out through it): absolute behind a proxy ending TLS
+OIDCRedirectURI "{{ bluebanquise_webui_oidc_redirect_uri | default(webui_path + '/oidc-callback') }}"
 OIDCScope "{{ bluebanquise_webui_oidc_scopes | default('openid profile email groups') }}"
 OIDCPKCEMethod S256
 OIDCRemoteUserClaim {{ bluebanquise_webui_oidc_user_claim | default('preferred_username') }}
@@ -36,7 +38,7 @@ OIDCSessionInactivityTimeout {{ bluebanquise_webui_oidc_session_idle | default(3
 OIDCSessionMaxDuration {{ bluebanquise_webui_oidc_session_max | default(28800) | int }}
 OIDCCookieSameSite On
 
-<Location "/webui/">
+<Location "{{ webui_path }}/">
   AuthType openid-connect
   Require valid-user
   # The identity for the packs: the user name claim (REMOTE_USER) and the groups claim
@@ -47,23 +49,24 @@ OIDCCookieSameSite On
 
 # API calls of the pages (fetch) can not follow the identity provider's login page: 401, and the
 # page says that the session ended
-<LocationMatch "^/webui/[^/]+/api/">
+<LocationMatch "^{{ webui_path | regex_escape }}/[^/]+/api/">
   OIDCUnAuthAction 401
 </LocationMatch>
 
 # Logged-out page: no login, no cluster data
-<Location "/webui/logged-out">
+<Location "{{ webui_path }}/logged-out">
   AuthType None
   Require all granted
 </Location>
 {%   if bluebanquise_webui_emergency_port | default(none) is not none %}
 
 # ─── emergency listener: local users when the identity provider is down ────────────────────
-# 127.0.0.1 only: reached through SSH (ssh -L {{ bluebanquise_webui_emergency_port }}:127.0.0.1:{{ bluebanquise_webui_emergency_port }} <management host>). The
-# packs ask for a local user's password (HTTP Basic) and log every user as a warning.
+# 127.0.0.1 only, reached through SSH from an admin's machine:
+#   ssh -L {{ bluebanquise_webui_emergency_port }}:127.0.0.1:{{ bluebanquise_webui_emergency_port }} <management host>, then http://localhost:{{ bluebanquise_webui_emergency_port }}{{ webui_path }}/
+# The packs ask for a local user's password (HTTP Basic) and log every user as a warning.
 Listen 127.0.0.1:{{ bluebanquise_webui_emergency_port | int }}
 <VirtualHost 127.0.0.1:{{ bluebanquise_webui_emergency_port | int }}>
-  <Location "/webui/">
+  <Location "{{ webui_path }}/">
     AuthType None
     Require all granted
     RequestHeader set X-BlueBanquise-Auth "local"
