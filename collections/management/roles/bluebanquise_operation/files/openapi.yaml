@@ -15,8 +15,9 @@ info:
     inventory with a BMC.
 
     **Login**: HTTP Basic, with a user of `bluebanquise_webui_users`, shared by every pack. Each
-    operation needs at least the level given by `x-bluebanquise-level` (`viewer`, `operator`,
-    `admin`). Write operations must be sent as JSON (`415` otherwise) and write an AUDIT line in
+    operation needs the permission given by `x-bluebanquise-permission` (for example
+    `cluster.read`, `hosts.read`, `slurm.drain`), on the hosts of the request; `login` means any
+    logged in user. Write operations must be sent as JSON (`415` otherwise) and write an AUDIT line in
     the journal. Too many failed logins from one address give `429` for a while. The Log out
     button of the pages sends the reserved user `logout` with the `X-BlueBanquise-Logout: 1`
     header, and gets `200 {"message": "Logged out"}` from any route: it is not an operation of
@@ -32,7 +33,7 @@ paths:
   /api/openapi.yaml:
     get:
       operationId: get_openapi
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: This OpenAPI description
       responses:
         '200':
@@ -51,7 +52,7 @@ paths:
   /api/summary:
     get:
       operationId: get_summary
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: Federator contract, the whole cluster
       description: Power state of the cluster and of every host. as_of is the oldest data of all hosts.
       parameters:
@@ -74,7 +75,7 @@ paths:
   /api/hosts:
     get:
       operationId: get_hosts
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Power state of every host
       responses:
         '200':
@@ -105,7 +106,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     get:
       operationId: get_host
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Power state and BMC of a host
       responses:
         '200':
@@ -128,7 +129,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     get:
       operationId: get_host_summary
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Federator contract, one host
       description: The federator contract for one host, plus its power state (for Automation).
       responses:
@@ -152,7 +153,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     get:
       operationId: get_host_console
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: operation.console
       summary: Console log of a host
       description: >-
         Next part of the console log. First call without parameters: the last 64 KiB. Next calls:
@@ -195,7 +196,7 @@ paths:
   /api/power:
     post:
       operationId: post_power
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: operation.power
       summary: Power hosts on, off or reset
       requestBody:
         required: true
@@ -218,7 +219,7 @@ paths:
   /api/boot:
     post:
       operationId: post_boot
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: operation.boot
       summary: Set the next boot device of hosts
       requestBody:
         required: true
@@ -241,7 +242,7 @@ paths:
   /api/jobs:
     get:
       operationId: get_jobs
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Last jobs
       parameters:
         - name: host
@@ -269,7 +270,7 @@ paths:
       - $ref: '#/components/parameters/JobId'
     get:
       operationId: get_job
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: State of a job
       responses:
         '200':
@@ -286,7 +287,7 @@ paths:
       - $ref: '#/components/parameters/JobId'
     get:
       operationId: get_job_log
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Logs of the bluebanquise-power command of a job
       responses:
         '200':
@@ -496,7 +497,9 @@ components:
         text/html:
           schema: {type: string, description: A short text page, the same for every route.}
     Forbidden:
-      description: The user has not the level of the operation.
+      description: >-
+        The user has not the permission of the operation, or not on its hosts: the error names the
+        permission, and the hosts outside its scope.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}

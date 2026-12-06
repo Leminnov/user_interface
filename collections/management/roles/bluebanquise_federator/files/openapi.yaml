@@ -11,8 +11,9 @@ info:
     inventory, for the cluster map and the host pages.
 
     **Login**: HTTP Basic, with a user of `bluebanquise_webui_users`, shared by every pack. Each
-    operation needs at least the level given by `x-bluebanquise-level` (`viewer`, `operator`,
-    `admin`). Too many failed logins from one address give `429` for a while. The Log out button of
+    operation needs the permission given by `x-bluebanquise-permission` (for example
+    `cluster.read`, `hosts.read`, `slurm.drain`), on the hosts of the request; `login` means any
+    logged in user. Too many failed logins from one address give `429` for a while. The Log out button of
     the pages sends the reserved user `logout` with the `X-BlueBanquise-Logout: 1` header, and gets
     `200 {"message": "Logged out"}` from any route: it is not an operation of this API.
   license:
@@ -26,7 +27,7 @@ paths:
   /api/openapi.yaml:
     get:
       operationId: get_openapi
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: This OpenAPI description
       responses:
         '200':
@@ -45,7 +46,7 @@ paths:
   /api/about:
     get:
       operationId: get_about
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: Versions of the federator
       description: >-
         The federator's versions, as the other packs give theirs in their summary (GET
@@ -88,7 +89,7 @@ paths:
   /api/packs:
     get:
       operationId: get_packs
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: Packs of this cluster
       description: >-
         The packs of this cluster that serve a summary (GET ../<pack>/api/summary), with the
@@ -132,7 +133,7 @@ paths:
   /api/hosts:
     get:
       operationId: get_hosts
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: Hosts of the inventory
       description: Every host of the inventory and its function group, for the cluster map.
       responses:
@@ -148,13 +149,18 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [host, group]
+                      required: [host, group, readable]
                       properties:
                         host: {type: string, examples: [c001]}
                         group:
                           type: string
                           description: First fn_ group of the host, or none.
                           examples: [fn_compute]
+                        readable:
+                          type: boolean
+                          description: >-
+                            The user may open the page of the host (hosts.read on it): the map
+                            links only these hosts.
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
@@ -163,7 +169,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     get:
       operationId: get_host
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Inventory facts of a host
       responses:
         '200':
@@ -193,6 +199,130 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/me:
+    get:
+      operationId: get_me
+      x-bluebanquise-permission: login
+      summary: The user's own access
+      description: >-
+        Groups, roles, permissions with the hosts they cover, and the bindings giving them: My
+        access of the user menu. Any logged in user, even without any permission.
+      responses:
+        '200':
+          description: Access of the logged in user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, groups, roles, permissions, bindings]
+                properties:
+                  user: {type: string, examples: [gpu1]}
+                  groups:
+                    type: array
+                    items: {type: string}
+                    examples: [[gpu-team]]
+                  roles:
+                    type: array
+                    items: {type: string}
+                    examples: [[slurm-operator]]
+                  permissions:
+                    type: object
+                    description: Each permission the user has, and the hosts it covers (all, or a nodeset).
+                    additionalProperties: {type: string}
+                    examples: [{cluster.read: 'c[003-004]', hosts.read: 'c[003-004]', slurm.drain: 'c[003-004]'}]
+                  bindings:
+                    type: array
+                    description: The bindings giving the access; group null for the user's own built-in role.
+                    items: {$ref: '#/components/schemas/UserBinding'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/access:
+    get:
+      operationId: get_access
+      x-bluebanquise-permission: access.read
+      summary: Every role and binding
+      description: The Access page. Read only, access is set in the inventory.
+      responses:
+        '200':
+          description: Roles (built-in first) and bindings, in the order of the inventory.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles, bindings]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, builtin, permissions]
+                      properties:
+                        name: {type: string, examples: [slurm-operator]}
+                        builtin: {type: boolean}
+                        permissions:
+                          type: array
+                          items: {type: string}
+                          examples: [[cluster.read, hosts.read, slurm.drain]]
+                  bindings:
+                    type: array
+                    items:
+                      type: object
+                      required: [group, role, permissions, scope, until, expired]
+                      properties:
+                        group: {type: string, examples: [gpu-team]}
+                        role: {type: string, examples: [slurm-operator]}
+                        permissions:
+                          type: array
+                          items: {type: string}
+                        scope: {$ref: '#/components/schemas/Scope'}
+                        until: {type: ['string', 'null'], format: date, examples: ['2027-01-31']}
+                        expired: {type: boolean, description: The last day of the binding is over.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/access/who:
+    get:
+      operationId: get_access_who
+      x-bluebanquise-permission: access.read
+      summary: Who has a permission on a host
+      parameters:
+        - name: permission
+          in: query
+          required: true
+          schema: {type: string, examples: [operation.power]}
+        - name: host
+          in: query
+          required: true
+          schema: {type: string, examples: [c001]}
+      responses:
+        '200':
+          description: >-
+            The groups having the permission on the host now, and the local users having it
+            (through those groups or their built-in role). Members of IdP groups are not known here.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permission, host, groups, users]
+                properties:
+                  permission: {type: string, examples: [operation.power]}
+                  host: {type: string, examples: [c001]}
+                  groups:
+                    type: array
+                    items: {type: string}
+                    examples: [[hpc-ops]]
+                  users:
+                    type: array
+                    items: {type: string}
+                    examples: [[jdoe]]
+        '400':
+          description: Unknown permission, or not a host name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
 components:
   securitySchemes:
     basicAuth:
@@ -216,6 +346,31 @@ components:
       description: Always Basic realm="BlueBanquise".
       schema: {type: string}
   schemas:
+    Scope:
+      description: >-
+        Hosts of a binding as written in the inventory: "all", or inventory groups and nodesets.
+      oneOf:
+        - type: string
+          enum: [all]
+        - type: object
+          required: [groups, nodesets]
+          properties:
+            groups:
+              type: array
+              items: {type: string}
+              examples: [[mg_gpu]]
+            nodesets:
+              type: array
+              items: {type: string}
+              examples: [['gpu[01-04]']]
+    UserBinding:
+      type: object
+      required: [group, role, scope, until]
+      properties:
+        group: {type: ['string', 'null'], examples: [gpu-team]}
+        role: {type: string, examples: [slurm-operator]}
+        scope: {$ref: '#/components/schemas/Scope'}
+        until: {type: ['string', 'null'], format: date, examples: ['2027-01-31']}
     Error:
       type: object
       required: [error]
@@ -232,7 +387,9 @@ components:
         text/html:
           schema: {type: string, description: A short text page, the same for every route.}
     Forbidden:
-      description: The user has not the level of the operation.
+      description: >-
+        The user has not the permission of the operation, or not on its hosts: the error names the
+        permission, and the hosts outside its scope.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}

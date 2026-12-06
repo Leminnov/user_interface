@@ -20,11 +20,11 @@ spec.loader.exec_module(check_openapi)
 DAEMON = '''
 from flask import Flask
 app = Flask(__name__)
-ROUTE_LEVELS = {
-    'get_summary': 'viewer',
-    'get_host': 'operator',
-    'post_drain': 'operator',
-    'index_page': 'operator',
+ROUTE_PERMISSIONS = {
+    'get_summary': 'cluster.read',
+    'get_host': 'hosts.read',
+    'post_drain': 'slurm.drain',
+    'index_page': 'hosts.read',
 }
 
 @app.route('/api/summary', methods=['GET'])
@@ -51,8 +51,8 @@ FEDERATOR_SCHEMAS = {
 }
 
 
-def operation(operation_id, level):
-    return {'operationId': operation_id, 'x-bluebanquise-level': level,
+def operation(operation_id, permission):
+    return {'operationId': operation_id, 'x-bluebanquise-permission': permission,
             'responses': {'200': {'description': 'OK'}}}
 
 
@@ -60,12 +60,12 @@ SPEC = {
     'openapi': '3.1.0',
     'info': {'title': 'test', 'version': '1.0.0', 'x-bluebanquise-contract': 1},
     'paths': {
-        '/api/summary': {'get': operation('get_summary', 'viewer')},
+        '/api/summary': {'get': operation('get_summary', 'cluster.read')},
         '/api/hosts/{hostname}': {
             'parameters': [{'name': 'hostname', 'in': 'path', 'required': True, 'schema': {'type': 'string'}}],
-            'get': operation('get_host', 'operator'),
+            'get': operation('get_host', 'hosts.read'),
         },
-        '/api/drain': {'post': operation('post_drain', 'operator')},
+        '/api/drain': {'post': operation('post_drain', 'slurm.drain')},
     },
     'components': {'schemas': copy.deepcopy(FEDERATOR_SCHEMAS)},
 }
@@ -111,35 +111,35 @@ def test_route_not_described(pack):
 
 def test_route_not_served(pack):
     description = copy.deepcopy(SPEC)
-    description['paths']['/api/resume'] = {'post': operation('post_resume', 'operator')}
+    description['paths']['/api/resume'] = {'post': operation('post_resume', 'slurm.drain')}
     problems, _ = pack(description=description)
     assert problems == ['test: POST /api/resume: described, not served by the daemon']
 
 
 def test_method_not_served(pack):
     description = copy.deepcopy(SPEC)
-    description['paths']['/api/drain']['delete'] = operation('delete_drain', 'operator')
+    description['paths']['/api/drain']['delete'] = operation('delete_drain', 'slurm.drain')
     problems, _ = pack(description=description)
     assert problems == ['test: DELETE /api/drain: described, not served by the daemon']
 
 
-def test_wrong_level(pack):
+def test_wrong_permission(pack):
     description = copy.deepcopy(SPEC)
-    description['paths']['/api/drain']['post']['x-bluebanquise-level'] = 'viewer'
+    description['paths']['/api/drain']['post']['x-bluebanquise-permission'] = 'operation.power'
     problems, _ = pack(description=description)
-    assert problems == ['test: POST /api/drain: x-bluebanquise-level viewer, the daemon says operator']
+    assert problems == ['test: POST /api/drain: x-bluebanquise-permission operation.power, the daemon says slurm.drain']
 
 
-def test_missing_level(pack):
+def test_missing_permission(pack):
     description = copy.deepcopy(SPEC)
-    del description['paths']['/api/summary']['get']['x-bluebanquise-level']
+    del description['paths']['/api/summary']['get']['x-bluebanquise-permission']
     problems, _ = pack(description=description)
-    assert len(problems) == 1 and 'x-bluebanquise-level None missing' in problems[0]
+    assert len(problems) == 1 and 'x-bluebanquise-permission None missing' in problems[0]
 
 
-def test_route_without_level_in_daemon(pack):
-    problems, _ = pack(source=DAEMON.replace("    'post_drain': 'operator',\n", ''), description=SPEC)
-    assert problems == ['test: POST /api/drain: the daemon gives no valid level to post_drain in ROUTE_LEVELS']
+def test_route_without_permission_in_daemon(pack):
+    problems, _ = pack(source=DAEMON.replace("    'post_drain': 'slurm.drain',\n", ''), description=SPEC)
+    assert problems == ['test: POST /api/drain: the daemon gives no valid permission to post_drain in ROUTE_PERMISSIONS']
 
 
 @pytest.mark.parametrize('operation_id, message', [
@@ -162,8 +162,8 @@ def test_external_ref(pack):
 
 
 @pytest.mark.parametrize('source, message', [
-    (DAEMON.replace("ROUTE_LEVELS = {", "ROUTE_LEVELS = dict(**{").replace("    'index_page': 'operator',\n}", "    'index_page': 'operator',\n})"), 'ROUTE_LEVELS is not a literal dict'),
-    (DAEMON.replace("ROUTE_LEVELS", "LEVELS"), 'no ROUTE_LEVELS dict'),
+    (DAEMON.replace("ROUTE_PERMISSIONS = {", "ROUTE_PERMISSIONS = dict(**{").replace("    'index_page': 'hosts.read',\n}", "    'index_page': 'hosts.read',\n})"), 'ROUTE_PERMISSIONS is not a literal dict'),
+    (DAEMON.replace("ROUTE_PERMISSIONS", "PERMISSIONS"), 'no ROUTE_PERMISSIONS dict'),
     (DAEMON.replace("methods=['POST']", "methods=METHODS"), 'methods of route /api/drain is not a literal list'),
     (DAEMON.replace("@app.route('/api/drain', methods=['POST'])", "@app.route('/api/drain')"), 'route /api/drain has no methods'),
     (DAEMON.replace("@app.route('/api/drain', methods=['POST'])", "@app.route(PREFIX + '/drain', methods=['POST'])"), 'route path is not a literal string'),
@@ -175,7 +175,7 @@ def test_unreadable_daemon_is_an_error(pack, source, message):
 
 def test_flask_converters_become_openapi_parameters(tmp_path):
     daemon = tmp_path / 'daemon'
-    daemon.write_text("ROUTE_LEVELS = {}\n@app.route('/api/jobs/<path:job_id>/log', methods=['GET'])\ndef get_job_log(job_id):\n    pass\n")
+    daemon.write_text("ROUTE_PERMISSIONS = {}\n@app.route('/api/jobs/<path:job_id>/log', methods=['GET'])\ndef get_job_log(job_id):\n    pass\n")
     routes, _ = check_openapi.read_daemon(str(daemon))
     assert routes == {('GET', '/api/jobs/{job_id}/log'): 'get_job_log'}
 
@@ -213,8 +213,8 @@ def test_pack_without_contract_is_not_compared():
 def test_endpoint_with_several_methods(pack):
     source = DAEMON.replace("@app.route('/api/drain', methods=['POST'])", "@app.route('/api/drain', methods=['POST', 'DELETE'])")
     description = copy.deepcopy(SPEC)
-    description['paths']['/api/drain'] = {'post': operation('post_drain_post', 'operator'),
-                                          'delete': operation('post_drain_delete', 'operator')}
+    description['paths']['/api/drain'] = {'post': operation('post_drain_post', 'slurm.drain'),
+                                          'delete': operation('post_drain_delete', 'slurm.drain')}
     problems, _ = pack(source=source, description=description)
     assert problems == []
     description['paths']['/api/drain']['delete']['operationId'] = 'post_drain'

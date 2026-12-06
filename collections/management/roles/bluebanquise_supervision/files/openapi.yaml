@@ -13,8 +13,9 @@ info:
     probes a host itself: a probe request is a job, run by the probe daemon.
 
     **Login**: HTTP Basic, with a user of `bluebanquise_webui_users`, shared by every pack. Each
-    operation needs at least the level given by `x-bluebanquise-level` (`viewer`, `operator`,
-    `admin`). Write operations must be sent as JSON (`415` otherwise) and write an AUDIT line in
+    operation needs the permission given by `x-bluebanquise-permission` (for example
+    `cluster.read`, `hosts.read`, `slurm.drain`), on the hosts of the request; `login` means any
+    logged in user. Write operations must be sent as JSON (`415` otherwise) and write an AUDIT line in
     the journal. Too many failed logins from one address give `429` for a while. The Log out
     button of the pages sends the reserved user `logout` with the `X-BlueBanquise-Logout: 1`
     header, and gets `200 {"message": "Logged out"}` from any route: it is not an operation of
@@ -30,7 +31,7 @@ paths:
   /api/openapi.yaml:
     get:
       operationId: get_openapi
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: This OpenAPI description
       responses:
         '200':
@@ -49,7 +50,7 @@ paths:
   /api/summary:
     get:
       operationId: get_summary
-      x-bluebanquise-level: viewer
+      x-bluebanquise-permission: cluster.read
       summary: Federator contract, the whole cluster
       description: >-
         State of the cluster and of every supervised host. as_of is the oldest data of all hosts.
@@ -73,7 +74,7 @@ paths:
   /api/hosts:
     get:
       operationId: get_hosts
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: State of every supervised host
       responses:
         '200':
@@ -96,7 +97,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     get:
       operationId: get_host
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: State, maintenance and last probe results of a host
       responses:
         '200':
@@ -123,7 +124,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     get:
       operationId: get_host_summary
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Federator contract, one host
       description: The federator contract for one host, plus the details of Supervision.
       responses:
@@ -152,7 +153,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     get:
       operationId: get_host_events
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: Events log of a host
       responses:
         '200':
@@ -175,7 +176,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     post:
       operationId: post_host_probe
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: supervision.maintenance
       summary: Probe a host now
       description: >-
         Ask the probe daemon to probe the host now. Answers 202 with a job: its state becomes
@@ -199,7 +200,7 @@ paths:
       - $ref: '#/components/parameters/JobId'
     get:
       operationId: get_job
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: hosts.read
       summary: State of a probe job
       responses:
         '200':
@@ -216,7 +217,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     post:
       operationId: post_host_acknowledge
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: supervision.annotate
       summary: Acknowledge the error of a host
       requestBody:
         required: true
@@ -237,7 +238,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     post:
       operationId: host_maintenance_post
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: supervision.maintenance
       summary: Start the maintenance of a host
       description: No event and no action for a host in maintenance, and the regular probe passes skip it.
       requestBody:
@@ -256,7 +257,7 @@ paths:
         '429': {$ref: '#/components/responses/TooManyRequests'}
     delete:
       operationId: host_maintenance_delete
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: supervision.maintenance
       summary: Stop the maintenance of a host
       requestBody:
         required: true
@@ -277,7 +278,7 @@ paths:
       - $ref: '#/components/parameters/Hostname'
     post:
       operationId: post_host_note
-      x-bluebanquise-level: operator
+      x-bluebanquise-permission: supervision.annotate
       summary: Add a note to the events log of a host
       requestBody:
         required: true
@@ -562,7 +563,9 @@ components:
         text/html:
           schema: {type: string, description: A short text page, the same for every route.}
     Forbidden:
-      description: The user has not the level of the operation.
+      description: >-
+        The user has not the permission of the operation, or not on its hosts: the error names the
+        permission, and the hosts outside its scope.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}

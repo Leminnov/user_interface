@@ -9,8 +9,8 @@ read with the Python ast module (nothing is imported). The check fails when:
     must be one self-contained file),
   - a route or method of the daemon under /api/ is not described, or the description has a route
     or method the daemon does not serve,
-  - the x-bluebanquise-level of an operation is missing, not a level, or not the level the daemon
-    gives the route in ROUTE_LEVELS,
+  - the x-bluebanquise-permission of an operation is missing, not a permission, or not the
+    permission the daemon gives the route in ROUTE_PERMISSIONS,
   - an operationId is missing, not snake_case, used twice, or not the name of the function of the
     route (the Flask endpoint); a function serving several methods gives <endpoint>_<method>
     (host_maintenance_post, host_maintenance_delete),
@@ -18,7 +18,7 @@ read with the Python ast module (nothing is imported). The check fails when:
     info, or misses one of the shared schemas (SHARED_SCHEMAS), or its shared schemas differ from
     those of the other packs,
   - the daemon source can not be read: routes must be written @app.route('/api/...',
-    methods=[...]) and ROUTE_LEVELS a dict of literal strings. Anything else is an error, never
+    methods=[...]) and ROUTE_PERMISSIONS a dict of literal strings. Anything else is an error, never
     skipped, so the check can not pass by not seeing a route.
 
 Run from the root of the repository (needs PyYAML and openapi-spec-validator, see
@@ -51,7 +51,9 @@ PACKS = {
 SHARED_SCHEMAS = ['FederatorSummary', 'FederatorHost', 'FederatorHostSummary']
 CONTRACT_PATH = '/api/summary'
 
-LEVELS = ['viewer', 'operator', 'admin']
+# The permissions of webui_auth.py (PERMISSIONS), and 'login' for a route any logged in user may use
+PERMISSIONS = ['cluster.read', 'hosts.read', 'supervision.annotate', 'supervision.maintenance', 'slurm.drain',
+               'operation.console', 'operation.power', 'operation.boot', 'access.read', 'login']
 HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace']
 SNAKE_CASE = re.compile(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$')
 # Flask route variable (<name> or <converter:name>)
@@ -91,21 +93,21 @@ def route_decorator(decorator):
 
 
 def read_daemon(path):
-    """({(METHOD, openapi path): endpoint} of every /api/ route, ROUTE_LEVELS). Raises
+    """({(METHOD, openapi path): endpoint} of every /api/ route, ROUTE_PERMISSIONS). Raises
     SourceError when the source can not be read."""
     with open(path, 'r') as f:
         tree = ast.parse(f.read(), filename=path)
     routes = {}
     levels = None
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'ROUTE_LEVELS' for t in node.targets):
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'ROUTE_PERMISSIONS' for t in node.targets):
             if not isinstance(node.value, ast.Dict):
-                raise SourceError('ROUTE_LEVELS is not a literal dict (line {})'.format(node.lineno))
+                raise SourceError('ROUTE_PERMISSIONS is not a literal dict (line {})'.format(node.lineno))
             levels = {}
             for key, value in zip(node.value.keys, node.value.values):
                 if key is None:
-                    raise SourceError('ROUTE_LEVELS uses ** (line {})'.format(node.lineno))
-                levels[literal_string(key, 'ROUTE_LEVELS key')] = literal_string(value, 'ROUTE_LEVELS value')
+                    raise SourceError('ROUTE_PERMISSIONS uses ** (line {})'.format(node.lineno))
+                levels[literal_string(key, 'ROUTE_PERMISSIONS key')] = literal_string(value, 'ROUTE_PERMISSIONS value')
         if isinstance(node, ast.FunctionDef):
             for decorator in node.decorator_list:
                 route = route_decorator(decorator)
@@ -115,7 +117,7 @@ def read_daemon(path):
                 for method in route[1]:
                     routes[(method.upper(), openapi_path)] = node.name
     if levels is None:
-        raise SourceError('no ROUTE_LEVELS dict')
+        raise SourceError('no ROUTE_PERMISSIONS dict')
     return routes, levels
 
 
@@ -209,14 +211,14 @@ def check_pack(name, daemon_path, spec_path):
             if operation_id in seen_ids:
                 problems.append(prefix + 'operationId {} also used by {}'.format(operation_id, seen_ids[operation_id]))
             seen_ids[operation_id] = '{} {}'.format(method, path)
-        level = operation.get('x-bluebanquise-level')
+        permission = operation.get('x-bluebanquise-permission')
         expected = levels.get(endpoint)
-        if level not in LEVELS:
-            problems.append(prefix + 'x-bluebanquise-level {!r} missing or not one of {}'.format(level, ', '.join(LEVELS)))
-        elif expected not in LEVELS:
-            problems.append(prefix + 'the daemon gives no valid level to {} in ROUTE_LEVELS'.format(endpoint))
-        elif level != expected:
-            problems.append(prefix + 'x-bluebanquise-level {}, the daemon says {}'.format(level, expected))
+        if permission not in PERMISSIONS:
+            problems.append(prefix + 'x-bluebanquise-permission {!r} missing or not one of {}'.format(permission, ', '.join(PERMISSIONS)))
+        elif expected not in PERMISSIONS:
+            problems.append(prefix + 'the daemon gives no valid permission to {} in ROUTE_PERMISSIONS'.format(endpoint))
+        elif permission != expected:
+            problems.append(prefix + 'x-bluebanquise-permission {}, the daemon says {}'.format(permission, expected))
     return problems, spec
 
 

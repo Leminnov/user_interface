@@ -15,7 +15,7 @@
 
 ## 3. API descriptions
 
-- [ ] 3.1 Each `openapi.yaml` carries `x-bluebanquise-permission` instead of `x-bluebanquise-level`; `check_openapi.py` compares it with `ROUTE_PERMISSIONS`; federator description gains `/api/me`, `/api/access`, `/api/access/who`. Verify with `tests/test_check_openapi.py` updated (mismatch and missing cases) and the contract check passing on every pack.
+- [x] 3.1 Each `openapi.yaml` carries `x-bluebanquise-permission` instead of `x-bluebanquise-level`; `check_openapi.py` compares it with `ROUTE_PERMISSIONS`; federator description gains `/api/me`, `/api/access`, `/api/access/who`. Verify with `tests/test_check_openapi.py` updated (mismatch and missing cases) and the contract check passing on every pack.
 
 ## 4. WebUI
 
