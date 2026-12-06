@@ -123,6 +123,27 @@ the packs. Its Apache files are rendered from the role templates by `ansible-pla
 run from the demo launcher with their real code on Unix sockets (`webui_demo.py --sockets DIR
 --auth oidc`), with demo data. Browser checks log in through Dex.
 
+## As implemented
+
+- **Shared WebUI path**: `bluebanquise_webui_path` (default `/webui`) places the protected
+  location, the API 401 rule and the logged-out exception; the redirect URI is always
+  `<path>/oidc-callback` (only its scheme and host may be given, behind a proxy ending TLS), so the
+  pages build the logout address without another setting.
+- **Shared tasks**: `webui_sockets.yml` (group, tmpfiles, folder) runs before the daemon users are
+  created; `webui_apache.yml` (Apache user in the group, the package, the login file, mode 0600 as
+  it holds the secrets) before the Apache modules. Every role's Apache handlers also listen to
+  "Reload Apache for the WebUI".
+- **Checked in the lab**: the main server's `ProxyPass` lines apply to the emergency virtual host;
+  `mod_auth_openidc` redirects only requests accepting HTML to the IdP (others get 401, as API
+  calls); glauth lists group members by DN (`groupOfUniqueNames`, `uniqueMember`), which the
+  Dex example follows; Dex has no end-session endpoint and keeps no login session, so after Log
+  out it asks for the password again.
+- **Pages**: the cluster list says "not read" (the reason in its tooltip and accessible name) so
+  the cluster's name keeps its width; About lists other clusters as not read too. The session
+  ended notice is shown once per page.
+- **Demo launcher**: `--sockets DIR` serves each pack on `DIR/<pack>.sock` (0660) and `--auth`
+  sets the mode; the lab runs it as an unprivileged user in the proxy group.
+
 ## Risks / Trade-offs
 
 - [Headers trusted from the socket] → Only Apache and pack daemons are in the socket group; a pack

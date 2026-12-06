@@ -223,6 +223,92 @@ packs for that entry only (logged as an error).
 Every `AUDIT` line names the permission used, and for a request refused for its scope, the hosts
 outside it (`outside`).
 
+## Login with an identity provider
+
+By default (`bluebanquise_webui_auth: local`) the WebUI asks for the users and passwords of
+`bluebanquise_webui_users`. With `bluebanquise_webui_auth: oidc`, the site's identity provider
+(IdP: Keycloak, Microsoft Entra ID, Okta, Authentik, Dex...) logs users in, with its own
+passwords, MFA and policies, and its groups give access through the
+[bindings](#bindings-and-scopes). The packs never see a password.
+
+```
+browser --> Apache + mod_auth_openidc --(user, groups)--> packs (Unix sockets, Apache only)
+              |  login, session, logout
+              v
+         identity provider (OpenID Connect)
+```
+
+* Apache's `mod_auth_openidc` (installed by the roles: `mod_auth_openidc` on RHEL and Rocky 9,
+  `libapache2-mod-auth-openidc` on Debian and Ubuntu, `apache2-mod_auth_openidc` on SLES 15)
+  sends a browser without session to the IdP, and back once logged in (authorization code flow
+  with PKCE). One session covers every pack of the host.
+* Apache gives the packs the user name and groups from the IdP's claims, in headers it removes
+  from every client request first. The packs listen on Unix sockets only Apache can open, so
+  nobody else can send these headers.
+* The session ends after `bluebanquise_webui_oidc_session_idle` seconds without request and
+  `bluebanquise_webui_oidc_session_max` seconds in all. A page whose session ended says so, with a
+  Log in again button.
+* Log out ends the WebUI session and calls the IdP's logout (when it offers one), then shows the
+  logged-out page. Switch user does the same, then asks for a new login. IdPs with back-channel
+  logout can end WebUI sessions themselves: register
+  `https://<WebUI host>/webui/oidc-callback?logout=backchannel` at the IdP.
+* Other clusters: the cluster list and About show them as links, without their state, until
+  single sign-on across clusters (a later change).
+* Not yet: asking for a fresh MFA login before power, boot or console actions (a later change);
+  meanwhile the IdP can require MFA for every login.
+
+### Setting up
+
+1. Register a **confidential OpenID Connect client** at the IdP, with the redirect URI
+   `https://<WebUI host>/webui/oidc-callback`, the authorization code flow, and the groups of the
+   users in the ID token or user info:
+   * **Keycloak**: client authentication on, standard flow; a client scope `groups` with a "Group
+     Membership" mapper (claim `groups`, "Full group path" off), added to the client.
+   * **Microsoft Entra ID**: an app registration, a client secret, and either the groups claim
+     (`groups`, group object ids, at most 200 groups per user) or app roles assigned to groups
+     (`bluebanquise_webui_oidc_groups_claim: roles`, recommended); the user claim
+     `preferred_username` (the UPN) or `oid`.
+   * **Sites with only LDAP, FreeIPA or Active Directory**: run [Dex](https://dexidp.io) with its
+     LDAP connector as the IdP. `resources/workflow/oidc_lab/dex.yaml` is a working example.
+2. Set up TLS for the WebUI and `bluebanquise_webui_https_only: true`: in `oidc` mode the roles
+   refuse plain HTTP (session cookies).
+3. Set the variables, the secrets in an Ansible vault, and the bindings with the IdP's group names:
+
+   ```yaml
+   bluebanquise_webui_auth: oidc
+   bluebanquise_webui_oidc_issuer: https://sso.example.com/realms/hpc
+   bluebanquise_webui_oidc_client_id: bluebanquise-webui
+   bluebanquise_webui_oidc_client_secret: "{{ vault_webui_oidc_client_secret }}"
+   bluebanquise_webui_oidc_crypto_passphrase: "{{ vault_webui_oidc_crypto_passphrase }}"
+   bluebanquise_webui_emergency_port: 8443
+   bluebanquise_webui_bindings:
+     - group: hpc-ops
+       role: operator
+   ```
+
+4. Run every pack role (the Apache login file is shared, and must be the same everywhere).
+
+Group names are matched exactly, a comma inside a group name splits it in two. Rollback:
+`bluebanquise_webui_auth: local` and run the roles.
+
+### Emergency access
+
+When the IdP is down, local users of `bluebanquise_webui_users` can still log in, on an emergency
+listener: set `bluebanquise_webui_emergency_port` (off by default). It listens on `127.0.0.1`
+only, so it is reached through SSH, from an admin's machine:
+
+```
+ssh -L 8443:127.0.0.1:8443 <management host>
+# then open http://localhost:8443/webui/
+```
+
+The pages and permissions are the same; the packs ask for a local user's password (HTTP Basic,
+with the failed logins throttling) and log every use as a warning (`Emergency login: local user
+...`, at most every 10 minutes per user and pack). In `oidc` mode local users can not log in
+anywhere else: keep only emergency accounts in `bluebanquise_webui_users`.
+
+To try all this locally: [OIDC lab](../../../../resources/workflow/oidc_lab/README.md).
+
 ## How the map is colored
 
 Each pack gives a state for the hosts it knows: `ok`, `error`, `maintenance` or `unknown`. The
@@ -328,6 +414,8 @@ To update Swagger UI (for example after a security release):
 | `/etc/bluebanquise/bluebanquise-federator/hosts.yml` | Hosts of the inventory, with their groups and network interfaces |
 | `/etc/bluebanquise/webui/users.yml` | WebUI users, their roles, groups and password hashes, shared by all WebUI packs |
 | `/etc/bluebanquise/webui/access.yml` | Custom roles, bindings and the hosts of the inventory groups they name, shared by all WebUI packs |
+| `<Apache configuration folder>/bluebanquise-webui-access.conf` | Login of every pack (mode 0600: the OIDC secrets), the emergency listener, shared by all WebUI packs |
+| `/run/bluebanquise-webui/cluster.sock` | Socket of the daemon (group `bluebanquise-webui-proxy`: Apache and the WebUI daemons), declared in `/etc/tmpfiles.d/bluebanquise-webui.conf` |
 | `/usr/lib/bluebanquise/bluebanquise-federator/` | Shared Python code (`lib/`), WebUI files (`webui/templates/` pages, `webui/static/` CSS and JavaScript) |
 | `/usr/sbin/bluebanquise-federator` | The daemon |
 | `<Apache configuration folder>/bluebanquise-webui-federator.conf` | Apache proxy to the daemon, under `/webui/cluster/`, and the `/webui/` redirection |
@@ -340,6 +428,17 @@ To update Swagger UI (for example after a security release):
 | `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` and/or `groups`. Shared by all packs |
 | `bluebanquise_webui_roles` | `{}` | Custom roles: name, list of permissions. Shared by all packs, see [Access](#access) |
 | `bluebanquise_webui_bindings` | `[]` | Bindings: `group`, `role`, `hosts` (absent: every host), `until`. Shared by all packs, see [Access](#access) |
+| `bluebanquise_webui_auth` | `local` | `local` (users and passwords of the inventory) or `oidc` (the site's identity provider). Shared by all packs, see [Login with an identity provider](#login-with-an-identity-provider) |
+| `bluebanquise_webui_oidc_issuer` | none | `oidc`: the IdP's issuer URL (its `/.well-known/openid-configuration` is read) |
+| `bluebanquise_webui_oidc_client_id`, `bluebanquise_webui_oidc_client_secret` | none | `oidc`: the client registered at the IdP (secret in a vault) |
+| `bluebanquise_webui_oidc_crypto_passphrase` | none | `oidc`: 16 characters or more, encrypts the session cookies (in a vault) |
+| `bluebanquise_webui_oidc_scopes` | `openid profile email groups` | `oidc`: scopes asked |
+| `bluebanquise_webui_oidc_user_claim`, `bluebanquise_webui_oidc_groups_claim` | `preferred_username`, `groups` | `oidc`: claims giving the user name and the groups |
+| `bluebanquise_webui_oidc_session_idle`, `bluebanquise_webui_oidc_session_max` | `3600`, `28800` | `oidc`: seconds without request, and in all, before a new login |
+| `bluebanquise_webui_oidc_redirect_uri` | `<bluebanquise_webui_path>/oidc-callback` | `oidc`: only behind a proxy ending TLS, `https://<WebUI host>/webui/oidc-callback` |
+| `bluebanquise_webui_oidc_allow_http` | `false` | `oidc` over plain HTTP: test labs only |
+| `bluebanquise_webui_emergency_port` | none | `oidc`: port of the emergency listener on `127.0.0.1` (local users, through SSH) |
+| `bluebanquise_webui_path` | `/webui` | Folder of every pack's address, for the shared login file |
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |

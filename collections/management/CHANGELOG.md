@@ -4,6 +4,16 @@
 
 ### Security
 
+- WebUI packs: `bluebanquise_webui_auth: oidc` logs users in with the site's identity provider
+  through Apache's `mod_auth_openidc` (installed by the roles); its groups give access through the
+  bindings, sessions end after an idle time and a maximum duration, Log out ends the identity
+  provider's session too. In that mode local users work only on an emergency listener bound to
+  `127.0.0.1` (`bluebanquise_webui_emergency_port`, reached through SSH), each use logged. The
+  roles refuse `oidc` mode without HTTPS only. An OIDC lab (Dex, LDAP) is in
+  `resources/workflow/oidc_lab/`.
+- WebUI packs: every WebUI daemon listens on a Unix socket in `/run/bluebanquise-webui/` that only
+  Apache and the WebUI daemons can open (group `bluebanquise-webui-proxy`), no longer on a
+  loopback port. **The `bluebanquise_<pack>_api_port` variables are removed.**
 - WebUI packs: access by permission instead of three levels. Every route needs one permission
   (`cluster.read`, `hosts.read`, `slurm.drain`, `operation.power`...); built-in roles `viewer`,
   `operator` and `admin` keep their former meaning, custom roles in `bluebanquise_webui_roles`.

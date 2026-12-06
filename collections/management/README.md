@@ -28,15 +28,22 @@ before any pack role.
 
 ## WebUI security
 
-All packs share one login (HTTP Basic, users of `bluebanquise_webui_users`), checked by every
-daemon on every request. These inventory variables are shared by all packs, set them once (for
-example in `group_vars/all`):
+All packs share one login: the users and passwords of `bluebanquise_webui_users` (HTTP Basic,
+`bluebanquise_webui_auth: local`, the default), or the site's identity provider
+(`bluebanquise_webui_auth: oidc`, see
+[Login with an identity provider](roles/bluebanquise_federator/README.md#login-with-an-identity-provider)).
+Every pack daemon checks every request, and listens on a Unix socket only Apache can open. What
+each user may do is set by [Access](roles/bluebanquise_federator/README.md#access). These
+inventory variables are shared by all packs, set them once (for example in `group_vars/all`):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within the window, after which it gets `429 Too Many Requests` |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP requests of the WebUI to HTTPS, and send HSTS |
+
+The failed logins and Log out below are those of the `local` mode, and of the emergency listener
+of the `oidc` mode.
 
 **Failed logins.** A client address (as seen by Apache) with too many failed logins gets `429`
 and `Retry-After`, without any password check, until its oldest failures leave the window. Every
@@ -65,8 +72,10 @@ browsers forget it, then set `bluebanquise_webui_https_only: false`.
 ## Duplicated files
 
 Some files are the same in every pack: the login module (`webui_auth.py`), the page layout
-(`webui_base.html`), `bluebanquise-webui.js`, `bluebanquise-webui.css`, the users template
-(`webui_users.yml.j2`) and `bulma.min.css`. They are copied on purpose, not shared through a
+(`webui_base.html`), `bluebanquise-webui.js`, `bluebanquise-webui.css`, the users, access and
+Apache login templates (`webui_users.yml.j2`, `webui_access.yml.j2`, `webui_access.conf.j2`), the
+shared tasks (`versions.yml`, `webui_access_checks.yml`, `webui_sockets.yml`, `webui_apache.yml`)
+and `bulma.min.css`. They are copied on purpose, not shared through a
 library: each pack works on its own.
 
 Each copy starts with a `DUPLICATED FILE` header listing every copy, itself included. A change
@@ -108,6 +117,12 @@ python3 resources/workflow/webui_demo.py --port 8181 --peer http://127.0.0.1:818
 ```
 
 Open http://127.0.0.1:8180/, then Connect on the peer's card (log in as `op` / `op-pw`).
+
+## OIDC lab
+
+The `oidc` login mode against a real identity provider, Dex in front of an LDAP server, with
+Apache and `mod_auth_openidc` in front of the four packs, in a podman pod: see
+[resources/workflow/oidc_lab](../../resources/workflow/oidc_lab/README.md).
 
 ## Testing a federator without the other packs
 

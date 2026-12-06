@@ -15,10 +15,10 @@
 
 ## 4. Pages
 
-- [ ] 4.1 Shared JS and `webui_base.html`: Log out and Switch user through the IdP logout in `oidc` mode, "Your session ended" with a Log in link on a 401 from Apache, the cluster list with links only in `oidc` mode. Verify with the browser checks of 5.2, and the existing browser checks unchanged in `local` mode.
+- [x] 4.1 Shared JS and `webui_base.html`: Log out and Switch user through the IdP logout in `oidc` mode, "Your session ended" with a Log in link on a 401 from Apache, the cluster list with links only in `oidc` mode. Verify with the browser checks of 5.2, and the existing browser checks unchanged in `local` mode.
 
 ## 5. Lab and verification
 
 - [x] 5.1 `webui_demo.py --sockets DIR --auth oidc|local`; `resources/workflow/oidc_lab/` (glauth, Dex, Debian Apache container, rendered Apache files, start and stop script, README). Verify the lab starts, `apachectl configtest` passes, and a scripted Dex login reaches the cluster overview.
 - [x] 5.2 Browser checks in the lab (Chromium): login through Dex, groups from LDAP giving the bindings' access, forged identity headers ignored, idle session ending with the session-ended message on the next API call, Log out ending the IdP session, Switch user, cluster list links only, emergency listener with a local user from inside the pod and refusing on the normal address, local users refused on the normal address. Verify all pass.
-- [ ] 5.3 Documentation: federator README (oidc mode, IdP client setup for Keycloak and Entra ID, Dex for LDAP-only sites, emergency access through SSH, migration), changelog. Then full verification: unit tests on Python 3.13 and 3.9, flake8, yamllint, ansible-lint, OpenAPI and duplicated files checks, the earlier browser checks in `local` mode. Verify all pass.
+- [x] 5.3 Documentation: federator README (oidc mode, IdP client setup for Keycloak and Entra ID, Dex for LDAP-only sites, emergency access through SSH, migration), changelog. Then full verification: unit tests on Python 3.13 and 3.9, flake8, yamllint, ansible-lint, OpenAPI and duplicated files checks, the earlier browser checks in `local` mode. Verify all pass.
