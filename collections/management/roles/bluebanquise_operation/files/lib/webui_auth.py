@@ -22,6 +22,17 @@ Users
   users.yml is shared by every pack, and the role of one pack can change it without restarting
   the daemons of the other packs. The user name "logout" is reserved (see Logout below).
 
+API tokens (local mode, users.yml, bluebanquise_webui_api_tokens): scripts send
+  Authorization: Bearer bbt_<name>_<secret> to /api/ routes only. Only the sha256 of each token is
+  stored, with its groups and an optional last day (UTC):
+
+    tokens:
+      "backup": {"token_hash": "sha256:<hex>", "groups": ["readers"], "until": "2027-06-30"}
+
+  The user is then token:<name>, its client <name>. A wrong, unknown or expired token gets 401
+  (WWW-Authenticate: Bearer) and counts as a failed login of the address. A new token and its hash:
+  /usr/lib/bluebanquise/venv/bin/python3 webui_auth.py token <name>
+
 Access (/etc/bluebanquise/webui/access.yml, bluebanquise_webui_roles and
 bluebanquise_webui_bindings, templated by every pack role, read again when it changes):
 
@@ -31,12 +42,14 @@ bluebanquise_webui_bindings, templated by every pack role, read again when it ch
       - {"group": "hpc-ops", "role": "operator", "scope": "all", "until": null}
       - {"group": "gpu-team", "role": "slurm-operator",
          "scope": {"groups": ["mg_gpu"], "nodesets": ["gpu[01-04]"]}, "until": "2027-01-31"}
+      - {"client": "nightly-drain", "role": "slurm-operator", "scope": "all", "until": null}
     inventory_groups:                       # hosts of the inventory groups the scopes name
       mg_gpu: ["c001", "c002"]
 
   A user's permissions are those of the bindings of their groups (and of their built-in role),
   each on the union of the scopes giving it; cluster.read and access.read are about the whole
-  cluster, whatever the scope. An invalid role or binding is ignored, with an error
+  cluster, whatever the scope. A binding names a group, or a client: an identity provider client
+  or a local token, matched only for requests made with a token, never for a person. An invalid role or binding is ignored, with an error
   in the journal: it never gives anything.
 
 Failed logins (users.yml only, bluebanquise_webui_login_* variables):
@@ -67,6 +80,10 @@ Authentication modes (bluebanquise_webui_auth, the auth setting of the pack, giv
            X-BlueBanquise-Auth: local    the emergency listener (127.0.0.1 only, reached through
                                          SSH): HTTP Basic with the local users, as in local mode,
                                          each user's use logged as a warning
+           X-BlueBanquise-Auth: token    an identity provider access token checked by Apache
+                                         (/api/ routes only): X-BlueBanquise-User (often none for
+                                         a machine), X-BlueBanquise-Client (the client id) and
+                                         X-BlueBanquise-Groups
          Anything else gets 401. The packs listen on a Unix socket only Apache can open: nobody
          else can send these headers.
 
@@ -116,8 +133,9 @@ In a pack:
   # The logged in user, in any route: g.user['name'], g.user['groups']; pages get
   # webui_auth.role_names(), webui_auth.page_permissions(host) and webui_auth.request_mode()
 
-Print the hash of a password, for bluebanquise_webui_users:
+Print the hash of a password, for bluebanquise_webui_users, or a new API token and its hash:
   /usr/lib/bluebanquise/venv/bin/python3 webui_auth.py
+  /usr/lib/bluebanquise/venv/bin/python3 webui_auth.py token <name>
 """
 
 import collections
@@ -132,7 +150,11 @@ import sys
 import threading
 import time
 
+import base64
 import datetime
+import hashlib
+import hmac
+import secrets
 
 import yaml
 from ClusterShell.NodeSet import NodeSet, NodeSetException
@@ -200,6 +222,15 @@ auth_mode = 'local'
 AUTH_HEADER = 'X-BlueBanquise-Auth'
 USER_HEADER = 'X-BlueBanquise-User'
 GROUPS_HEADER = 'X-BlueBanquise-Groups'
+CLIENT_HEADER = 'X-BlueBanquise-Client'
+
+# Local API tokens: bbt_<name>_<secret>, secret 32 random bytes in base64url; stored as sha256
+TOKEN_PREFIX = 'bbt_'
+TOKEN_NAME = re.compile(r'^[A-Za-z0-9.-]{1,64}$')
+TOKEN_FORMAT = re.compile(r'^bbt_([A-Za-z0-9.-]{1,64})_([A-Za-z0-9_-]{43})$')
+TOKEN_HASH_FORMAT = re.compile(r'^sha256:[0-9a-f]{64}$')
+# A client of a binding: an identity provider client id (Entra ids are GUIDs) or a token name
+CLIENT_FORMAT = re.compile(r'^[^\s,]{1,256}$')
 
 # Emergency logins (oidc mode, emergency listener): one warning per user every this many seconds
 EMERGENCY_WARNING_INTERVAL = 600
@@ -376,6 +407,7 @@ def load_files():
             if entry is not None:
                 users[name] = entry
     access = load_access(ACCESS_FILE)
+    access['tokens'] = file_tokens(USERS_FILE, read_users_file(USERS_FILE) if os.path.exists(USERS_FILE) else {})
 
     # One assignment: other threads see the old or the new files, never a mix
     users_cache = (state, users, login, access)
@@ -391,6 +423,35 @@ def load_users():
 def login_settings():
     """Failed logins settings of users.yml: {'max_failures': ..., 'failure_window': ...}."""
     return load_files()[1]
+
+
+def file_tokens(path, data):
+    """Local API tokens of users.yml: {name: {'token_hash', 'groups', 'until'}}; invalid entries
+    are left out (logged): a token never works by mistake."""
+    tokens = {}
+    entries = data.get('tokens') or {}
+    if not isinstance(entries, dict):
+        logging.error('WebUI users file %s: "tokens" must be a mapping of token names, ignored', path)
+        return tokens
+    for name, entry in entries.items():
+        try:
+            if not isinstance(name, str) or not TOKEN_NAME.match(name):
+                raise ValueError('the name must be letters, digits, . and -')
+            if not isinstance(entry, dict) or not TOKEN_HASH_FORMAT.match(str(entry.get('token_hash', ''))):
+                raise ValueError('token_hash must be sha256:<64 hex digits> (webui_auth.py token <name>)')
+            groups = entry.get('groups', [])
+            if not isinstance(groups, list) or not all(isinstance(g, str) and g != '' for g in groups):
+                raise ValueError('groups must be a list of group names')
+            until = binding_until(entry.get('until'))
+        except ValueError as error:
+            logging.error('WebUI users file %s: token %r ignored: %s', path, name, error)
+            continue
+        tokens[name] = {'token_hash': entry['token_hash'], 'groups': tuple(groups), 'until': until}
+    return tokens
+
+
+def token_hash(token):
+    return 'sha256:' + hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
 def load_access_now():
@@ -484,8 +545,13 @@ def load_access(path):
             if not isinstance(binding, dict):
                 raise ValueError('not a mapping')
             group = binding.get('group')
-            if not isinstance(group, str) or group == '':
+            client = binding.get('client')
+            if (group is None) == (client is None):
+                raise ValueError('a binding names a group or a client, not both')
+            if group is not None and (not isinstance(group, str) or group == ''):
                 raise ValueError('group must be a group name')
+            if client is not None and (not isinstance(client, str) or not CLIENT_FORMAT.match(client)):
+                raise ValueError('client must be a client id or a token name')
             role = binding.get('role')
             if role not in roles:
                 raise ValueError('unknown role {!r}'.format(role))
@@ -494,7 +560,7 @@ def load_access(path):
         except ValueError as error:
             logging.error('WebUI access file %s: binding %d ignored: %s', path, number, error)
             continue
-        access['bindings'].append({'group': group, 'role': role, 'scope': scope,
+        access['bindings'].append({'group': group, 'client': client, 'role': role, 'scope': scope,
                                    'written': written, 'until': until})
     return access
 
@@ -508,10 +574,13 @@ def user_bindings(name, user, access):
     """Bindings of a user that are not over: those of their groups, then their built-in role on
     every host (a binding of their own, group None)."""
     day = today()
+    client = user.get('client')
     found = [b for b in access['bindings']
-             if b['group'] in user['groups'] and (b['until'] is None or day <= b['until'])]
+             if (b['until'] is None or day <= b['until'])
+             and ((b['group'] is not None and b['group'] in user['groups'])
+                  or (b['client'] is not None and client is not None and b['client'] == client))]
     if user.get('role') is not None:
-        found.append({'group': None, 'role': user['role'], 'scope': None, 'written': 'all', 'until': None})
+        found.append({'group': None, 'client': None, 'role': user['role'], 'scope': None, 'written': 'all', 'until': None})
     return found
 
 
@@ -630,7 +699,7 @@ def my_access():
         'groups': list(g.user['groups']),
         'roles': role_names(),
         'permissions': [{'permission': p, 'hosts': scope_text(g.access[p])} for p in PERMISSIONS if p in g.access],
-        'bindings': [{'group': b['group'], 'role': b['role'], 'scope': b['written'],
+        'bindings': [{'group': b['group'], 'client': b['client'], 'role': b['role'], 'scope': b['written'],
                       'until': None if b['until'] is None else b['until'].isoformat()}
                      for b in g.bindings],
     }
@@ -644,7 +713,7 @@ def access_overview():
         'roles': [{'name': name, 'builtin': name in BUILTIN_ROLES,
                    'permissions': [p for p in PERMISSIONS if p in access['roles'][name]]}
                   for name in LEVELS + access['custom']],
-        'bindings': [{'group': b['group'], 'role': b['role'],
+        'bindings': [{'group': b['group'], 'client': b['client'], 'role': b['role'],
                       'permissions': [p for p in PERMISSIONS if p in access['roles'][b['role']]],
                       'scope': b['written'],
                       'until': None if b['until'] is None else b['until'].isoformat(),
@@ -654,24 +723,31 @@ def access_overview():
 
 
 def who_can(permission, hostname):
-    """Groups having the permission on this host now, and the local users having it (through
-    those groups or their built-in role)."""
+    """Groups and clients having the permission on this host now, and the local users and local API
+    tokens having it (through those groups and clients, or their built-in role)."""
     users, settings, access = load_files()
     day = today()
     groups = set()
+    clients = set()
     for b in access['bindings']:
         if permission in access['roles'][b['role']] and (b['until'] is None or day <= b['until']):
             try:
                 covered = b['scope'] is None or hostname in b['scope']
             except NodeSetException:
                 covered = False
-            if covered:
+            if covered and b['group'] is not None:
                 groups.add(b['group'])
+            if covered and b['client'] is not None:
+                clients.add(b['client'])
     local = []
     for name, user in users.items():
         if groups.intersection(user['groups']) or (user['role'] is not None and permission in BUILTIN_ROLES[user['role']]):
             local.append(name)
-    return {'permission': permission, 'host': hostname, 'groups': sorted(groups), 'users': sorted(local)}
+    tokens = [name for name, token in access['tokens'].items()
+              if (groups.intersection(token['groups']) or name in clients)
+              and (token['until'] is None or day <= token['until'])]
+    return {'permission': permission, 'host': hostname, 'groups': sorted(groups), 'clients': sorted(clients),
+            'users': sorted(local), 'tokens': sorted(tokens)}
 
 
 # ─── failed logins ──────────────────────────────────────────────────────────────
@@ -805,11 +881,18 @@ def check_request(route_permissions):
         via = request.headers.get(AUTH_HEADER)
         if via == 'oidc':
             return check_identity(route_permissions)
+        if via == 'token':
+            return check_token_identity(route_permissions)
         if via != 'local':
             # Not from Apache: never a login window, there is no password to give here
             return Response('Authentication required\n', 401)
     auth = request.authorization
     if auth is None:
+        return login_required()
+    if auth.type != 'basic':
+        # A Bearer token: local mode only (on the emergency listener, people log in with passwords)
+        if auth_mode == 'local' and auth.type == 'bearer':
+            return check_local_token(auth.token or '', route_permissions)
         return login_required()
     name = auth.username
 
@@ -854,6 +937,56 @@ def check_identity(route_permissions):
     return authorize(name, {'role': None, 'groups': groups}, access, route_permissions)
 
 
+def token_refused():
+    """401 for a token: no Basic challenge, so a browser opens no login window."""
+    return Response('A valid API token is needed\n', 401, {'WWW-Authenticate': 'Bearer realm="' + REALM + '"'})
+
+
+def check_local_token(token, route_permissions):
+    """local mode: a local API token, on /api/ routes only. The name in the token selects the
+    entry; the sha256 of the whole token is compared in constant time."""
+    if not request.path.startswith('/api/'):
+        return token_refused()
+    users, settings, access = load_files()
+    address = client_address()
+    wait = throttled(address, settings)
+    if wait > 0:
+        return jsonify({'error': 'Too many failed logins from {}, try again in {} seconds'.format(address, wait)}), 429, {'Retry-After': str(wait)}
+    match = TOKEN_FORMAT.match(token)
+    name = match.group(1) if match else None
+    entry = access['tokens'].get(name) if name else None
+    expected = entry['token_hash'] if entry else token_hash('no such token')
+    good = hmac.compare_digest(token_hash(token), expected) and entry is not None
+    if good and entry['until'] is not None and today() > entry['until']:
+        logging.warning('API token %r is past its last day (%s), refused', name, entry['until'])
+        good = False
+    if not good:
+        record_failure(address, 'token:' + (name or '?'), settings)
+        return token_refused()
+    g.auth = 'token'
+    return authorize('token:' + name, {'role': None, 'groups': entry['groups'], 'client': name}, access, route_permissions)
+
+
+def check_token_identity(route_permissions):
+    """oidc mode: an identity provider access token Apache checked (signature, issuer, audience,
+    expiry), on /api/ routes only. A machine usually has no user name: client:<client id>."""
+    if not request.path.startswith('/api/'):
+        return Response('Authentication required\n', 401)
+    user = request.headers.get(USER_HEADER, '').strip()
+    client = request.headers.get(CLIENT_HEADER, '').strip()
+    user = '' if user == '(null)' else user
+    client = '' if client == '(null)' else client
+    if user == '' and client == '':
+        logging.warning('%s %s: token without user name or client id from Apache, refused', request.method, request.path)
+        return Response('Authentication required\n', 401)
+    groups = [group.strip() for group in request.headers.get(GROUPS_HEADER, '').split(',')]
+    groups = tuple(group for group in groups if group not in ('', '(null)'))
+    users, settings, access = load_files()
+    g.auth = 'token'
+    return authorize(user or 'client:' + client, {'role': None, 'groups': groups, 'client': client or None},
+                     access, route_permissions)
+
+
 def warn_emergency(name):
     """A local user on the emergency listener in oidc mode: a warning, once per user every
     EMERGENCY_WARNING_INTERVAL seconds."""
@@ -873,7 +1006,7 @@ def request_mode():
 
 def authorize(name, user, access, route_permissions):
     """The checks of a logged in user: JSON writes, the permission of the route, its host."""
-    g.user = {'name': name, 'role': user['role'], 'groups': user['groups']}
+    g.user = {'name': name, 'role': user['role'], 'groups': user['groups'], 'client': user.get('client')}
     g.bindings = user_bindings(name, user, access)
     g.access = merge_scopes(g.bindings, access)
     g.permission = route_permissions.get(request.endpoint, '')
@@ -940,6 +1073,17 @@ def audit(action, hosts, result, message, outside=''):
 
 # ─── password hash, for the inventory ──────────────────────────────────────────
 
+def new_token(name):
+    """Print a new local API token and its hash, for bluebanquise_webui_api_tokens."""
+    if not TOKEN_NAME.match(name):
+        print('Error: a token name is letters, digits, . and - (at most 64)')
+        sys.exit(1)
+    secret = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode('ascii').rstrip('=')
+    token = TOKEN_PREFIX + name + '_' + secret
+    print('Token (give it to the script, keep it secret): ' + token)
+    print('token_hash (for bluebanquise_webui_api_tokens): ' + token_hash(token))
+
+
 def hash_password():
     """Ask a password twice, print its hash for bluebanquise_webui_users."""
     password = getpass.getpass('Password: ')
@@ -950,4 +1094,7 @@ def hash_password():
 
 
 if __name__ == '__main__':
-    hash_password()
+    if len(sys.argv) == 3 and sys.argv[1] == 'token':
+        new_token(sys.argv[2])
+    else:
+        hash_password()

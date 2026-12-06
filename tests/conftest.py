@@ -220,7 +220,8 @@ def webui_users(tmp_path, monkeypatch):
       users    {name: role}, or {name: entry} for a raw entry
       users_d  {filename: {name: role or raw entry}}
       login    the "login" mapping of users.yml (failed logins settings), none when None
-      extra_d  {filename: raw content} more users.d files"""
+      extra_d  {filename: raw content} more users.d files
+      tokens   the "tokens" mapping of users.yml (local API tokens), none when None"""
 
     def entries(users):
         result = {}
@@ -228,13 +229,15 @@ def webui_users(tmp_path, monkeypatch):
             result[name] = user_entry(name, value) if isinstance(value, str) else value
         return result
 
-    def setup(auth, users, users_d=None, login=None, extra_d=None):
+    def setup(auth, users, users_d=None, login=None, extra_d=None, tokens=None):
         users_file = tmp_path / 'users.yml'
         users_folder = tmp_path / 'users.d'
         users_folder.mkdir(exist_ok=True)
         content = {'users': entries(users)}
         if login is not None:
             content['login'] = login
+        if tokens is not None:
+            content['tokens'] = tokens
         users_file.write_text(yaml.safe_dump(content))
         for filename, file_users in (users_d or {}).items():
             (users_folder / filename).write_text(yaml.safe_dump({'users': entries(file_users)}))

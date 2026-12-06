@@ -273,9 +273,13 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [group, role, permissions, scope, until, expired]
+                      required: [group, client, role, permissions, scope, until, expired]
                       properties:
-                        group: {type: string, examples: [gpu-team]}
+                        group: {type: ['string', 'null'], description: The group of the binding, or null for a client binding., examples: [gpu-team]}
+                        client:
+                          type: ['string', 'null']
+                          description: The client of the binding (an identity provider client id or a local API token name), or null.
+                          examples: [nightly-drain]
                         role: {type: string, examples: [slurm-operator]}
                         permissions:
                           type: array
@@ -303,13 +307,14 @@ paths:
       responses:
         '200':
           description: >-
-            The groups having the permission on the host now, and the local users having it
-            (through those groups or their built-in role). Members of IdP groups are not known here.
+            The groups and clients having the permission on the host now, and the local users and
+            local API tokens having it (through those groups and clients, or their built-in role).
+            Members of IdP groups are not known here.
           content:
             application/json:
               schema:
                 type: object
-                required: [permission, host, groups, users]
+                required: [permission, host, groups, clients, users, tokens]
                 properties:
                   permission: {type: string, examples: [operation.power]}
                   host: {type: string, examples: [c001]}
@@ -317,10 +322,18 @@ paths:
                     type: array
                     items: {type: string}
                     examples: [[hpc-ops]]
+                  clients:
+                    type: array
+                    items: {type: string}
+                    examples: [[nightly-drain]]
                   users:
                     type: array
                     items: {type: string}
                     examples: [[jdoe]]
+                  tokens:
+                    type: array
+                    items: {type: string}
+                    examples: [[backup]]
         '400':
           description: Unknown permission, or not a host name.
           content:
@@ -371,9 +384,10 @@ components:
               examples: [['gpu[01-04]']]
     UserBinding:
       type: object
-      required: [group, role, scope, until]
+      required: [group, client, role, scope, until]
       properties:
         group: {type: ['string', 'null'], examples: [gpu-team]}
+        client: {type: ['string', 'null'], description: The client of a client binding (token requests only)., examples: [nightly-drain]}
         role: {type: string, examples: [slurm-operator]}
         scope: {$ref: '#/components/schemas/Scope'}
         until: {type: ['string', 'null'], format: date, examples: ['2027-01-31']}

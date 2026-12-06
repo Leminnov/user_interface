@@ -2,7 +2,7 @@
 
 ## 1. Packs
 
-- [ ] 1.1 `webui_auth.py`: local API tokens (format, `sha256` hashes, constant-time compare, end dates, `/api/` only, `local` mode only, 401 with `WWW-Authenticate: Bearer`, failures throttled), IdP token identity (`X-BlueBanquise-Auth: token`, user or `client:<id>`, groups, client header), client bindings in `access.yml`, `token <name>` helper. Verify with unit tests for every `webui-api-tokens` and client binding scenario, and the existing tests unchanged.
+- [x] 1.1 `webui_auth.py`: local API tokens (format, `sha256` hashes, constant-time compare, end dates, `/api/` only, `local` mode only, 401 with `WWW-Authenticate: Bearer`, failures throttled), IdP token identity (`X-BlueBanquise-Auth: token`, user or `client:<id>`, groups, client header), client bindings in `access.yml`, `token <name>` helper. Verify with unit tests for every `webui-api-tokens` and client binding scenario, and the existing tests unchanged.
 
 ## 2. Roles and Apache
 

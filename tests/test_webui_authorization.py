@@ -249,11 +249,11 @@ def test_local_user_gets_the_access_of_its_groups(federator, webui_users, webui_
         # cluster.read is about the whole cluster: the scope limits only the host permissions
         'permissions': [{'permission': 'cluster.read', 'hosts': 'all'}, {'permission': 'hosts.read', 'hosts': 'c[003-004]'},
                         {'permission': 'slurm.drain', 'hosts': 'c[003-004]'}],
-        'bindings': [{'group': 'gpu-team', 'role': 'slurm-operator',
+        'bindings': [{'group': 'gpu-team', 'client': None, 'role': 'slurm-operator',
                       'scope': {'groups': ['mg_gpu'], 'nodesets': []}, 'until': None}],
     }
     me = client.get('/api/me', headers=basic('op')).get_json()
-    assert me['roles'] == ['operator'] and me['bindings'] == [{'group': None, 'role': 'operator', 'scope': 'all', 'until': None}]
+    assert me['roles'] == ['operator'] and me['bindings'] == [{'group': None, 'client': None, 'role': 'operator', 'scope': 'all', 'until': None}]
 
 
 # ─── scopes ─────────────────────────────────────────────────────────────────────
@@ -426,8 +426,8 @@ def test_who_can_power_a_host(federator, webui_users, webui_access, on_day):
     on_day(federator, datetime.date(2027, 1, 1))
     who = client.get('/api/access/who?permission=operation.power&host=c001', headers=basic('adm')).get_json()
     assert who == {'permission': 'operation.power', 'host': 'c001',
-                   'groups': ['auditors', 'hpc-ops', 'hw-vendor'],
-                   'users': ['adm', 'both', 'op', 'ops1', 'vendor']}
+                   'groups': ['auditors', 'hpc-ops', 'hw-vendor'], 'clients': [],
+                   'users': ['adm', 'both', 'op', 'ops1', 'vendor'], 'tokens': []}
     who = client.get('/api/access/who?permission=slurm.drain&host=c003', headers=basic('adm')).get_json()
     assert who['groups'] == ['auditors', 'gpu-team', 'hpc-ops'] and 'gpu1' in who['users'] and 'vendor' not in who['users']
     on_day(federator, datetime.date(2027, 2, 1))
