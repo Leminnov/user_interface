@@ -53,10 +53,41 @@ def test_demo_data(demo):
     assert 'forget-host-key c007' in c007['probes']['ssh_error']
 
 
-@pytest.mark.parametrize('user, expected', [('admin', 202), ('op', 202), ('view', 403)])
+@pytest.mark.parametrize('user, expected', [('admin', 202), ('op', 202), ('view', 403), ('gpu', 403), ('vendor', 403)])
 def test_users_and_levels(demo, user, expected):
     response = demo.post('/webui/slurm/api/drain', json={'hosts': 'c001', 'reason': 'demo'}, headers=auth(user))
     assert response.status_code == expected
+
+
+# (user, method, path, body, expected status): inside and outside each demo user's scope
+SCOPED = [
+    ('gpu', 'post', '/webui/slurm/api/drain', {'hosts': 'gpu[01-02]', 'reason': 'demo'}, 202),
+    ('gpu', 'get', '/webui/slurm/api/hosts/c001', None, 403),
+    ('gpu', 'post', '/webui/operation/api/power', {'hosts': 'gpu01', 'action': 'reset'}, 403),
+    ('vendor', 'post', '/webui/operation/api/power', {'hosts': 'c[001-004]', 'action': 'reset'}, 202),
+    ('vendor', 'post', '/webui/operation/api/power', {'hosts': 'c[004-005]', 'action': 'reset'}, 403),
+    ('vendor', 'get', '/webui/operation/api/hosts/c001/console', None, 200),
+    ('vendor', 'get', '/webui/operation/api/hosts/gpu01/console', None, 403),
+    ('vendor', 'get', '/webui/supervision/hosts/c002', None, 200),
+    ('vendor', 'post', '/webui/supervision/api/hosts/c002/notes', {'text': 'demo'}, 403),
+    ('auditor', 'get', '/webui/cluster/api/access', None, 200),
+    ('auditor', 'get', '/webui/slurm/', None, 403),
+    ('op', 'get', '/webui/cluster/api/access', None, 403),
+]
+
+
+@pytest.mark.parametrize('user, method, path, body, expected', SCOPED)
+def test_demo_users_in_and_out_of_their_scope(demo, user, method, path, body, expected):
+    kwargs = {'headers': auth(user)}
+    if body is not None:
+        kwargs['json'] = body
+    assert getattr(demo, method)(path, **kwargs).status_code == expected
+
+
+def test_demo_access_page_marks_the_expired_binding(demo):
+    bindings = demo.get('/webui/cluster/api/access', headers=auth('admin')).get_json()['bindings']
+    assert [(b['group'], b['expired']) for b in bindings] == [
+        ('gpu-team', False), ('hw-vendor', False), ('auditors', False), ('old-contractor', True)]
 
 
 # ─── data kept current ──────────────────────────────────────────────────────────

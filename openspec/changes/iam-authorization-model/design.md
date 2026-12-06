@@ -120,6 +120,24 @@ already accept (names, ranges, lists; no `@group`), dates matching `YYYY-MM-DD`,
 named viewer, operator or admin. The daemons parse each nodeset fully when loading the file and
 ignore, with an error, any the role's check let through. The demo gets users of several groups, one scoped.
 
+## As implemented
+
+- **Inventory groups are written `@name`** in `hosts`, ClusterShell's group syntax, not bare names:
+  a misspelled group could not be told from a host name, and "unknown inventory group fails the
+  role" could not be checked. Absent `hosts` (or `all`) means every host.
+- **`cluster.read` and `access.read` are cluster-wide**: a binding giving them gives them whatever
+  its hosts. They guard routes about the whole cluster (summaries, map, Access page); showing them
+  "on gpu[01-02]" in My access was misleading.
+- **Checks in a duplicated `tasks/webui_access_checks.yml`**: the WebUI user checks moved there
+  from the four `main.yml` (they were identical) with the new ones, so `ansible-playbook` tests run
+  the real tasks (`tests/test_webui_access_role.py`, ansible-core 2.15 and 2.22).
+- **Pages hide controls with Bulma's `is-hidden`**, not by leaving them out, so the page scripts
+  still find them; the operation console is neither shown nor polled without `operation.console`
+  (it would otherwise raise a 403 notification every 2 seconds).
+- **`/api/me` gives permissions as a list** in the order of `PERMISSIONS` (Flask sorts object
+  keys). The federator's `/api/hosts` gains `readable`, so the map links only openable hosts.
+- **AUDIT lines** gain `permission` (after `pack`) and `outside` (after `result`).
+
 ## Risks / Trade-offs
 
 - [An inventory group changes but no role runs] → The scope keeps the old hosts until the next

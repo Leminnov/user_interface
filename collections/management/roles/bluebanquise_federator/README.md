@@ -166,7 +166,8 @@ A binding gives a role to a group (`group`), on `hosts`: absent (or `all`) for e
 of inventory groups (`@name`) and nodesets (`c[001-064]`, names, ranges and lists). `until` ends the
 binding after that day (UTC), without redeploying. A user has every permission of the bindings of
 their groups, each on the union of their scopes; a user's own `role` is a binding of that role on
-every host. Local users list their groups in `bluebanquise_webui_users`.
+every host. `cluster.read` and `access.read` are about the whole cluster: a binding giving them
+gives them whatever its hosts. Local users list their groups in `bluebanquise_webui_users`.
 
 <!-- access-example: checked by tests/test_webui_access_role.py -->
 ```yaml

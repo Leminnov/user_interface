@@ -19,10 +19,10 @@
 
 ## 4. WebUI
 
-- [ ] 4.1 Pack pages receive the user's permissions and scopes; the shared JS hides actions not permitted on the shown hosts. Verify with a browser check: a slurm-only user sees drain but no power, maintenance or note actions, and a request forced from the console still gets 403.
-- [ ] 4.2 User menu: user name and roles, My access dialog (federator `/api/me`); federator Access page with bindings, custom roles, expired bindings marked, and the "who can" form. Verify with a browser check (operator gets 403 on the Access page, admin sees every binding, "who has operation.power on c001" lists the right groups and local users), keyboard use, phone width, and every text at WCAG AA in light, dark, the dark and light styles and both palettes.
-- [ ] 4.3 Demo (`webui_demo.py`): users in several groups, one scoped to a GPU group, one custom role, one expired binding. Verify the demo starts and each demo user gets the expected answers on a host inside and outside their scope.
+- [x] 4.1 Pack pages receive the user's permissions and scopes; the shared JS hides actions not permitted on the shown hosts. Verify with a browser check: a slurm-only user sees drain but no power, maintenance or note actions, and a request forced from the console still gets 403.
+- [x] 4.2 User menu: user name and roles, My access dialog (federator `/api/me`); federator Access page with bindings, custom roles, expired bindings marked, and the "who can" form. Verify with a browser check (operator gets 403 on the Access page, admin sees every binding, "who has operation.power on c001" lists the right groups and local users), keyboard use, phone width, and every text at WCAG AA in light, dark, the dark and light styles and both palettes.
+- [x] 4.3 Demo (`webui_demo.py`): users in several groups, one scoped to a GPU group, one custom role, one expired binding. Verify the demo starts and each demo user gets the expected answers on a host inside and outside their scope.
 
 ## 5. Integration
 
-- [ ] 5.1 Full verification: tests on Python 3.13 and 3.9, flake8, ansible-lint, duplicated files check, OpenAPI contract check, earlier browser checks (cards, facts, switch, phone, settings, session, about, contrast). Verify every one passes and the demo with the previous inventory behaves as before for viewer, operator and admin.
+- [x] 5.1 Full verification: tests on Python 3.13 and 3.9, flake8, ansible-lint, duplicated files check, OpenAPI contract check, earlier browser checks (cards, facts, switch, phone, settings, session, about, contrast). Verify every one passes and the demo with the previous inventory behaves as before for viewer, operator and admin.

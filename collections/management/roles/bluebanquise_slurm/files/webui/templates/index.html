@@ -42,8 +42,9 @@
   </div>
 </div>
 
-<!-- Actions on a nodeset: POST api/drain and api/resume, one job each -->
-<div class="box">
+<!-- Actions on a nodeset: POST api/drain and api/resume, one job each. Only with slurm.drain, on
+     nodes of its scope (else refused whole). -->
+<div class="box{{ '' if allowed['slurm.drain'] else ' is-hidden' }}">
   <div class="columns">
     <div class="column">
       <div class="field">
@@ -73,8 +74,8 @@
 <!-- Map: one box per function group, one tile per node. Legend on the right. -->
 <div class="webui-toolbar">
   <div class="webui-toolbar-group">
-    <div class="webui-toolbar-item">
-      <label class="checkbox"><input type="checkbox" id="click-adds" checked> Click on a node adds it to Nodes (else opens its page)</label>
+    <div class="webui-toolbar-item{{ '' if allowed['slurm.drain'] else ' is-hidden' }}">
+      <label class="checkbox"><input type="checkbox" id="click-adds"{{ ' checked' if allowed['slurm.drain'] else '' }}> Click on a node adds it to Nodes (else opens its page)</label>
     </div>
   </div>
   <div class="webui-toolbar-group">

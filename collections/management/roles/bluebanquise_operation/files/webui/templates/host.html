@@ -12,19 +12,21 @@
     <span class="is-size-7 has-text-grey ml-2" id="host-age"></span>
   </p>
   <p class="mb-4">BMC: <span id="host-bmc"></span> (<span id="host-protocol"></span>)</p>
-  <div class="buttons mb-0">
-    <span class="mr-2">Power:</span>
-    <button class="button" onclick="powerAction('on')">On</button>
-    <button class="button is-danger is-outlined" onclick="powerAction('off')">Off</button>
-    <button class="button is-danger is-outlined" onclick="powerAction('reset')">Reset</button>
-    <span class="ml-5 mr-2">Next boot (BMC):</span>
-    <button class="button" onclick="bootAction('pxe')">PXE</button>
-    <button class="button" onclick="bootAction('disk')">Disk</button>
-    <button class="button" onclick="bootAction('bios')">BIOS</button>
+  <!-- Only the actions the user may run here (operation.power, operation.boot) -->
+  <div class="buttons mb-0{{ '' if allowed['operation.power'] or allowed['operation.boot'] else ' is-hidden' }}">
+    <span class="mr-2{{ '' if allowed['operation.power'] else ' is-hidden' }}">Power:</span>
+    <button class="button{{ '' if allowed['operation.power'] else ' is-hidden' }}" onclick="powerAction('on')">On</button>
+    <button class="button is-danger is-outlined{{ '' if allowed['operation.power'] else ' is-hidden' }}" onclick="powerAction('off')">Off</button>
+    <button class="button is-danger is-outlined{{ '' if allowed['operation.power'] else ' is-hidden' }}" onclick="powerAction('reset')">Reset</button>
+    <span class="{{ 'ml-5 ' if allowed['operation.power'] else '' }}mr-2{{ '' if allowed['operation.boot'] else ' is-hidden' }}">Next boot (BMC):</span>
+    <button class="button{{ '' if allowed['operation.boot'] else ' is-hidden' }}" onclick="bootAction('pxe')">PXE</button>
+    <button class="button{{ '' if allowed['operation.boot'] else ' is-hidden' }}" onclick="bootAction('disk')">Disk</button>
+    <button class="button{{ '' if allowed['operation.boot'] else ' is-hidden' }}" onclick="bootAction('bios')">BIOS</button>
   </div>
 </div>
 
-<!-- Console log, read only: filled by loadConsole() every 2 seconds -->
+<!-- Console log, read only: filled by loadConsole() every 2 seconds (operation.console only) -->
+{% if allowed['operation.console'] %}
 <h2 class="title is-4">Console</h2>
 <div class="webui-toolbar mb-2">
   <div class="webui-toolbar-group">
@@ -39,6 +41,7 @@
   </div>
 </div>
 <pre class="command-output mb-5" id="console" style="height: 30rem; overflow-y: auto;"></pre>
+{% endif %}
 
 <!-- Last jobs of this host: filled by loadJobs() -->
 <h2 class="title is-4">Last actions</h2>
@@ -229,11 +232,14 @@ function bootAction(device) {
 
 loadHost();
 loadJobs();
-loadConsole();
 setInterval(function () {
   loadHost();
   loadJobs();
 }, REFRESH_SECONDS * 1000);
-setInterval(loadConsole, CONSOLE_SECONDS * 1000);
+// The console needs operation.console on this host: no section, no reading without it
+if (allowed('operation.console')) {
+  loadConsole();
+  setInterval(loadConsole, CONSOLE_SECONDS * 1000);
+}
 </script>
 {% endblock %}

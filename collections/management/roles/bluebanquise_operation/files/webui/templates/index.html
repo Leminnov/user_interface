@@ -33,8 +33,9 @@
   </div>
 </div>
 
-<!-- Actions on a nodeset: POST api/power and api/boot, one job each -->
-<div class="box">
+<!-- Actions on a nodeset: POST api/power and api/boot, one job each. Only the actions the user may
+     run (operation.power, operation.boot), on hosts of their scope (else refused whole). -->
+<div class="box{{ '' if allowed['operation.power'] or allowed['operation.boot'] else ' is-hidden' }}">
   <div class="field">
     <label class="label" for="action-hosts">Hosts</label>
     <div class="control">
@@ -43,22 +44,22 @@
     <p class="help">A host or a nodeset. Click a host on the map to add it.</p>
   </div>
   <div class="buttons mb-0">
-    <span class="mr-2">Power:</span>
-    <button class="button" onclick="powerAction('on')">On</button>
-    <button class="button is-danger is-outlined" onclick="powerAction('off')">Off</button>
-    <button class="button is-danger is-outlined" onclick="powerAction('reset')">Reset</button>
-    <span class="ml-5 mr-2">Next boot (BMC):</span>
-    <button class="button" onclick="bootAction('pxe')">PXE</button>
-    <button class="button" onclick="bootAction('disk')">Disk</button>
-    <button class="button" onclick="bootAction('bios')">BIOS</button>
+    <span class="mr-2{{ '' if allowed['operation.power'] else ' is-hidden' }}">Power:</span>
+    <button class="button{{ '' if allowed['operation.power'] else ' is-hidden' }}" onclick="powerAction('on')">On</button>
+    <button class="button is-danger is-outlined{{ '' if allowed['operation.power'] else ' is-hidden' }}" onclick="powerAction('off')">Off</button>
+    <button class="button is-danger is-outlined{{ '' if allowed['operation.power'] else ' is-hidden' }}" onclick="powerAction('reset')">Reset</button>
+    <span class="{{ 'ml-5 ' if allowed['operation.power'] else '' }}mr-2{{ '' if allowed['operation.boot'] else ' is-hidden' }}">Next boot (BMC):</span>
+    <button class="button{{ '' if allowed['operation.boot'] else ' is-hidden' }}" onclick="bootAction('pxe')">PXE</button>
+    <button class="button{{ '' if allowed['operation.boot'] else ' is-hidden' }}" onclick="bootAction('disk')">Disk</button>
+    <button class="button{{ '' if allowed['operation.boot'] else ' is-hidden' }}" onclick="bootAction('bios')">BIOS</button>
   </div>
 </div>
 
 <!-- Map: one box per function group, one tile per host. Legend on the right. -->
 <div class="webui-toolbar">
   <div class="webui-toolbar-group">
-    <div class="webui-toolbar-item">
-      <label class="checkbox"><input type="checkbox" id="click-adds" checked> Click on a host adds it to Hosts (else opens its page)</label>
+    <div class="webui-toolbar-item{{ '' if allowed['operation.power'] or allowed['operation.boot'] else ' is-hidden' }}">
+      <label class="checkbox"><input type="checkbox" id="click-adds"{{ ' checked' if allowed['operation.power'] or allowed['operation.boot'] else '' }}> Click on a host adds it to Hosts (else opens its page)</label>
     </div>
   </div>
   <div class="webui-toolbar-group">

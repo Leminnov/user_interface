@@ -18,7 +18,8 @@
       <tr><th>Partitions</th><td id="host-partitions"></td></tr>
     </tbody>
   </table>
-  <div class="field has-addons mb-0">
+  <!-- Drain and resume: only with slurm.drain on this node -->
+  <div class="field has-addons mb-0{{ '' if allowed['slurm.drain'] else ' is-hidden' }}">
     <div class="control is-expanded">
       <input class="input" id="action-reason" type="text" placeholder="Reason of the drain, for example: disk replacement">
     </div>

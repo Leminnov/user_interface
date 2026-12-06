@@ -11,8 +11,10 @@
   Error not acknowledged yet: see the events below, then acknowledge it.
 </div>
 
-<!-- Actions: one text field, used as reason or note text -->
-<div class="box">
+<!-- Actions: one text field, used as reason or note text. Only the actions the user may run on this
+     host: probe and maintenance (supervision.maintenance), acknowledge and note
+     (supervision.annotate). -->
+<div class="box{{ '' if allowed['supervision.maintenance'] or allowed['supervision.annotate'] else ' is-hidden' }}">
   <div class="field">
     <label class="label" for="text">Reason or note</label>
     <div class="control">
@@ -20,11 +22,11 @@
     </div>
   </div>
   <div class="buttons">
-    <button class="button is-link" id="button-probe" onclick="probeNow()">Probe now</button>
-    <button class="button" id="button-acknowledge" onclick="acknowledge()">Acknowledge error</button>
-    <button class="button" id="button-maintenance-start" onclick="startMaintenance()">Start maintenance</button>
-    <button class="button" id="button-maintenance-stop" onclick="stopMaintenance()">Stop maintenance</button>
-    <button class="button" onclick="addNote()">Add note</button>
+    <button class="button is-link{{ '' if allowed['supervision.maintenance'] else ' is-hidden' }}" id="button-probe" onclick="probeNow()">Probe now</button>
+    <button class="button{{ '' if allowed['supervision.annotate'] else ' is-hidden' }}" id="button-acknowledge" onclick="acknowledge()">Acknowledge error</button>
+    <button class="button{{ '' if allowed['supervision.maintenance'] else ' is-hidden' }}" id="button-maintenance-start" onclick="startMaintenance()">Start maintenance</button>
+    <button class="button{{ '' if allowed['supervision.maintenance'] else ' is-hidden' }}" id="button-maintenance-stop" onclick="stopMaintenance()">Stop maintenance</button>
+    <button class="button{{ '' if allowed['supervision.annotate'] else ' is-hidden' }}" onclick="addNote()">Add note</button>
   </div>
 </div>
 

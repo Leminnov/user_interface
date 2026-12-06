@@ -57,6 +57,14 @@ binding MAY have an end date: after that day (UTC) it SHALL give nothing, withou
 - **WHEN** group `hw-vendor` has role `operator` on `rack_r12` until 2027-01-31
 - **THEN** its members can power nodes of rack_r12 until the end of 2027-01-31 UTC, and get 403 from 2027-02-01
 
+### Requirement: Cluster permissions are cluster-wide
+`cluster.read` and `access.read` SHALL apply to the whole cluster, whatever the scope of the binding
+giving them.
+
+#### Scenario: Scoped binding with cluster.read
+- **WHEN** a user's only binding gives `cluster.read` and `hosts.read` on `mg_gpu`
+- **THEN** My access shows `cluster.read` on all hosts and `hosts.read` on the hosts of `mg_gpu`
+
 ### Requirement: Local users have groups
 A local user SHALL be able to list groups. A local user's built-in `role`, when given, SHALL act as
 a binding of that role on all hosts. A local user with neither a valid role nor a group SHALL NOT

@@ -35,7 +35,8 @@ bluebanquise_webui_bindings, templated by every pack role, read again when it ch
       mg_gpu: ["c001", "c002"]
 
   A user's permissions are those of the bindings of their groups (and of their built-in role),
-  each on the union of the scopes giving it. An invalid role or binding is ignored, with an error
+  each on the union of the scopes giving it; cluster.read and access.read are about the whole
+  cluster, whatever the scope. An invalid role or binding is ignored, with an error
   in the journal: it never gives anything.
 
 Failed logins (users.yml only, bluebanquise_webui_login_* variables):
@@ -151,6 +152,10 @@ PERMISSIONS = (
 
 # Route marker: any logged in user (static files, My access)
 LOGIN_ONLY = 'login'
+
+# Permissions about the whole cluster, not about hosts: a binding giving them gives them on the whole
+# cluster, whatever its hosts (the summaries carry every host's state, for the overview map)
+CLUSTER_PERMISSIONS = ('cluster.read', 'access.read')
 
 BUILTIN_ROLES = {
     'viewer': frozenset(['cluster.read']),
@@ -483,7 +488,7 @@ def merge_scopes(bindings, access):
         for permission in access['roles'][binding['role']]:
             if permission in scopes and scopes[permission] is None:
                 continue
-            if binding['scope'] is None:
+            if binding['scope'] is None or permission in CLUSTER_PERMISSIONS:
                 scopes[permission] = None
             else:
                 merged = scopes.get(permission) or NodeSet()
@@ -590,7 +595,7 @@ def my_access():
         'user': g.user['name'],
         'groups': list(g.user['groups']),
         'roles': role_names(),
-        'permissions': {p: scope_text(g.access[p]) for p in PERMISSIONS if p in g.access},
+        'permissions': [{'permission': p, 'hosts': scope_text(g.access[p])} for p in PERMISSIONS if p in g.access],
         'bindings': [{'group': b['group'], 'role': b['role'], 'scope': b['written'],
                       'until': None if b['until'] is None else b['until'].isoformat()}
                      for b in g.bindings],

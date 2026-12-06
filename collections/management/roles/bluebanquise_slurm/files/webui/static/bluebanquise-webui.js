@@ -647,8 +647,7 @@ async function fillMyAccess() {
   const parts = [];
   parts.push(element('p', 'mb-2', me.user + ': ' + (me.groups.length > 0 ? 'groups ' + me.groups.join(', ') : 'no group')
     + '; ' + (me.roles.length > 0 ? 'roles ' + me.roles.join(', ') : 'no role') + '.'));
-  const permissions = Object.keys(me.permissions);
-  if (permissions.length === 0) {
+  if (me.permissions.length === 0) {
     parts.push(element('p', '', 'You have no permission: ask an administrator for access.'));
   } else {
     const table = element('table', 'table is-fullwidth is-narrow');
@@ -659,10 +658,10 @@ async function fillMyAccess() {
     head.appendChild(headRow);
     table.appendChild(head);
     const rows = element('tbody');
-    for (const permission of permissions) {
+    for (const entry of me.permissions) {
       const row = element('tr');
-      row.appendChild(element('td', '', permission));
-      row.appendChild(element('td', '', me.permissions[permission] === 'all' ? 'all hosts' : me.permissions[permission]));
+      row.appendChild(element('td', '', entry.permission));
+      row.appendChild(element('td', '', entry.hosts === 'all' ? 'all hosts' : entry.hosts));
       rows.appendChild(row);
     }
     table.appendChild(rows);

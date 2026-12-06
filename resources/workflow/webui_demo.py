@@ -14,9 +14,12 @@ Run from the root of the repository, with the packages of tests/requirements.txt
   python3 resources/workflow/webui_demo.py [--port 8180] [--bind 127.0.0.1] [--data <folder>] [--frozen]
                                             [--peer <WebUI URL of another demo>] [--bluebanquise-version X.Y.Z]
 then open http://127.0.0.1:8180/ and log in with one of:
-  admin / admin-pw   (admin)
-  op    / op-pw      (operator: every page and action)
-  view  / view-pw    (viewer: cluster overview and API explorer only)
+  admin   / admin-pw    (admin)
+  op      / op-pw       (operator: every page and action)
+  view    / view-pw     (viewer: cluster overview and API explorer only)
+  gpu     / gpu-pw      (group gpu-team: drain and resume the GPU nodes only)
+  vendor  / vendor-pw   (group hw-vendor: power, boot and consoles of c[001-004], for 30 days)
+  auditor / auditor-pw  (group auditors: cluster overview and the Access page)
 Two demos started with --peer pointing at each other show each other as an other cluster (see
 "Several clusters" in the federator README). Stop it with Ctrl+C. Without --data, the data goes to a temporary folder, removed at exit; with
 --data, the folder is kept, and its data is created again at each start.
@@ -55,7 +58,17 @@ PACKS = [
 # In the recommended order: the overview, then supervision, operation and Slurm
 MENU = [{'name': 'cluster', 'label': 'Cluster overview'}, {'name': 'supervision', 'label': 'Supervision'},
         {'name': 'operation', 'label': 'Operation'}, {'name': 'slurm', 'label': 'Slurm'}]
-USERS = [('admin', 'admin'), ('op', 'operator'), ('view', 'viewer')]
+# (name, built-in role or None, groups): the password of each is <name>-pw
+USERS = [('admin', 'admin', []), ('op', 'operator', []), ('view', 'viewer', []),
+         ('gpu', None, ['gpu-team']), ('vendor', None, ['hw-vendor']), ('auditor', None, ['auditors'])]
+
+# Custom roles and bindings (bluebanquise_webui_roles, bluebanquise_webui_bindings, as rendered in
+# access.yml). The vendor binding ends in 30 days, the old contractor one is over.
+ACCESS_ROLES = {
+    'slurm-operator': ['cluster.read', 'hosts.read', 'slurm.drain'],
+    'hardware': ['cluster.read', 'hosts.read', 'operation.console', 'operation.power', 'operation.boot'],
+    'auditor': ['cluster.read', 'access.read'],
+}
 
 COMPUTE = ['c{:03d}'.format(number) for number in range(1, 9)]
 GPU = ['gpu01', 'gpu02']
@@ -113,12 +126,32 @@ class Data:
         return time.strftime('%Y-%m-%dT%H:%M:%S', moment) + offset[:3] + ':' + offset[3:]
 
 
+def user_entry(name, role, groups):
+    entry = {'password_hash': generate_password_hash(name + '-pw')}
+    if role is not None:
+        entry['role'] = role
+    if groups:
+        entry['groups'] = groups
+    return entry
+
+
 def write_users(data):
     data.write('webui/users.yml', {
         'login': {'max_failures': 10, 'failure_window': 300},
-        'users': {name: {'password_hash': generate_password_hash(name + '-pw'), 'role': role} for name, role in USERS},
+        'users': {name: user_entry(name, role, groups) for name, role, groups in USERS},
     })
     data.folder_path('webui', 'users.d')
+    in_30_days = time.strftime('%Y-%m-%d', time.gmtime(time.time() + 30 * 86400))
+    data.write('webui/access.yml', {
+        'roles': ACCESS_ROLES,
+        'bindings': [
+            {'group': 'gpu-team', 'role': 'slurm-operator', 'scope': {'groups': ['fn_gpu'], 'nodesets': []}, 'until': None},
+            {'group': 'hw-vendor', 'role': 'hardware', 'scope': {'groups': [], 'nodesets': ['c[001-004]']}, 'until': in_30_days},
+            {'group': 'auditors', 'role': 'auditor', 'scope': 'all', 'until': None},
+            {'group': 'old-contractor', 'role': 'operator', 'scope': 'all', 'until': '2026-01-31'},
+        ],
+        'inventory_groups': {'fn_gpu': GPU},
+    })
 
 
 def federator_hosts():
@@ -344,6 +377,7 @@ def build_app(folder, peer=None, bluebanquise_version=None, cluster_label=None):
         module = load_pack(role, daemon)
         module.webui_auth.USERS_FILE = data.path('webui', 'users.yml')
         module.webui_auth.USERS_FOLDER = data.folder_path('webui', 'users.d')
+        module.webui_auth.ACCESS_FILE = data.path('webui', 'access.yml')
         module.webui_auth.pack = prefix
         hosts, settings = pack_data[role]
         files = os.path.abspath(os.path.join(ROLES, role, 'files'))
@@ -405,7 +439,8 @@ def main():
         if not args.frozen:
             threading.Thread(target=keep_current, args=(folder,), daemon=True).start()
         print('BlueBanquise WebUI demo: http://{}:{}/'.format('127.0.0.1' if args.bind == '127.0.0.1' else args.bind, args.port))
-        print('Users: ' + ', '.join('{} / {}-pw ({})'.format(name, name, role) for name, role in USERS))
+        print('Users: ' + ', '.join('{} / {}-pw ({})'.format(name, name, role or 'groups ' + ', '.join(groups))
+                                    for name, role, groups in USERS))
         print('Data: {}{}{}'.format(folder, '' if args.data else ' (removed at exit)',
                                     ', frozen' if args.frozen else ', read times kept current'))
         print('Stop with Ctrl+C')

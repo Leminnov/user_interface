@@ -226,10 +226,16 @@ paths:
                     items: {type: string}
                     examples: [[slurm-operator]]
                   permissions:
-                    type: object
-                    description: Each permission the user has, and the hosts it covers (all, or a nodeset).
-                    additionalProperties: {type: string}
-                    examples: [{cluster.read: 'c[003-004]', hosts.read: 'c[003-004]', slurm.drain: 'c[003-004]'}]
+                    type: array
+                    description: >-
+                      Each permission the user has, in the usual order, and the hosts it covers:
+                      all, or a nodeset (cluster.read and access.read are always all).
+                    items:
+                      type: object
+                      required: [permission, hosts]
+                      properties:
+                        permission: {type: string, examples: [slurm.drain]}
+                        hosts: {type: string, examples: ['c[003-004]']}
                   bindings:
                     type: array
                     description: The bindings giving the access; group null for the user's own built-in role.

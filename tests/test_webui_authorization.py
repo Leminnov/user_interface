@@ -184,7 +184,7 @@ def test_login_only_routes_without_any_permission(federator, webui_users, webui_
     client = site(federator, webui_users, webui_access)
     assert client.get('/static/bluebanquise-webui.css', headers=basic('nobody')).status_code == 200
     me = client.get('/api/me', headers=basic('nobody'))
-    assert me.status_code == 200 and me.get_json()['permissions'] == {}
+    assert me.status_code == 200 and me.get_json()['permissions'] == []
     assert client.get('/api/hosts', headers=basic('nobody')).status_code == 403
     assert client.get('/', headers=basic('nobody')).status_code == 403
 
@@ -246,7 +246,9 @@ def test_local_user_gets_the_access_of_its_groups(federator, webui_users, webui_
     me = client.get('/api/me', headers=basic('gpu1')).get_json()
     assert me == {
         'user': 'gpu1', 'groups': ['gpu-team'], 'roles': ['slurm-operator'],
-        'permissions': {'cluster.read': 'c[003-004]', 'hosts.read': 'c[003-004]', 'slurm.drain': 'c[003-004]'},
+        # cluster.read is about the whole cluster: the scope limits only the host permissions
+        'permissions': [{'permission': 'cluster.read', 'hosts': 'all'}, {'permission': 'hosts.read', 'hosts': 'c[003-004]'},
+                        {'permission': 'slurm.drain', 'hosts': 'c[003-004]'}],
         'bindings': [{'group': 'gpu-team', 'role': 'slurm-operator',
                       'scope': {'groups': ['mg_gpu'], 'nodesets': []}, 'until': None}],
     }
@@ -327,7 +329,8 @@ def test_page_permissions(slurm, webui_users, webui_access):
         assert slurm.webui_auth.check_request(slurm.ROUTE_PERMISSIONS) is None
         on_c003 = slurm.webui_auth.page_permissions('c003')
         assert {p for p, ok in on_c003.items() if ok} == set(SLURM_OPERATOR)
-        assert not any(slurm.webui_auth.page_permissions('c001').values())
+        # Outside the scope only cluster.read, about the whole cluster
+        assert {p for p, ok in slurm.webui_auth.page_permissions('c001').items() if ok} == {'cluster.read'}
         assert {p for p, ok in slurm.webui_auth.page_permissions().items() if ok} == set(SLURM_OPERATOR)
 
 
