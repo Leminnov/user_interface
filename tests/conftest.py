@@ -201,10 +201,16 @@ def basic(user, password=None):
     return {'Authorization': 'Basic ' + token}
 
 
-def user_entry(name, role, password=None):
+def user_entry(name, role, password=None, groups=None):
+    """A users.yml entry: role None for none, groups a list of groups (none when None)."""
     if password is None:
         password = name + '-pw'
-    return {'password_hash': generate_password_hash(password, method=HASH_METHOD), 'role': role}
+    entry = {'password_hash': generate_password_hash(password, method=HASH_METHOD)}
+    if role is not None:
+        entry['role'] = role
+    if groups is not None:
+        entry['groups'] = groups
+    return entry
 
 
 @pytest.fixture
@@ -236,8 +242,29 @@ def webui_users(tmp_path, monkeypatch):
             (users_folder / filename).write_text(yaml.safe_dump(raw))
         monkeypatch.setattr(auth, 'USERS_FILE', str(users_file))
         monkeypatch.setattr(auth, 'USERS_FOLDER', str(users_folder))
-        monkeypatch.setattr(auth, 'users_cache', (None, {}, None))
+        # No access file unless a test writes one (webui_access): built-in roles only
+        monkeypatch.setattr(auth, 'ACCESS_FILE', str(tmp_path / 'access.yml'))
+        monkeypatch.setattr(auth, 'users_cache', (None, {}, None, None))
         return users_file
+
+    return setup
+
+
+@pytest.fixture
+def webui_access(tmp_path):
+    """Returns setup(roles=None, bindings=None, inventory_groups=None, raw=None): writes access.yml
+    where webui_users points the packs (call webui_users first), as the role renders it.
+      roles             {name: [permissions]}
+      bindings          [{"group", "role", "scope" ("all" or {"groups", "nodesets"}), "until"}]
+      inventory_groups  {group: [hosts]}
+      raw               the whole file content instead"""
+
+    def setup(roles=None, bindings=None, inventory_groups=None, raw=None):
+        content = raw if raw is not None else {
+            'roles': roles or {}, 'bindings': bindings or [], 'inventory_groups': inventory_groups or {}}
+        path = tmp_path / 'access.yml'
+        path.write_text(yaml.safe_dump(content))
+        return path
 
     return setup
 

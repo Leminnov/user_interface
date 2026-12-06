@@ -120,8 +120,3 @@ def test_console_of_unknown_host_is_404(client):
     """The host name is checked before it is used in a path."""
     assert client.get('/api/hosts/..%2F..%2Fetc%2Fpasswd/console', headers=basic('op')).status_code == 404
     assert client.get('/api/hosts/c999/console', headers=basic('op')).status_code == 404
-
-
-def test_every_route_has_a_valid_level(pack):
-    for rule in pack.app.url_map.iter_rules():
-        assert pack.ROUTE_LEVELS.get(rule.endpoint) in pack.webui_auth.LEVELS, rule.rule

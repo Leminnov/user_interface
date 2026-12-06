@@ -1,0 +1,151 @@
+{% extends "webui_base.html" %}
+
+{% block title %}Access{% endblock %}
+
+{% block content %}
+<h1 class="title">Access</h1>
+<p class="mb-4">Who can do what in the WebUI. Access is set in the inventory
+(<code>bluebanquise_webui_roles</code>, <code>bluebanquise_webui_bindings</code>) and cannot be
+changed here. Group members come from the users file or, later, from the identity provider.</p>
+
+<section class="box" aria-labelledby="who-title">
+  <h2 class="title is-5" id="who-title">Who can do this on a host?</h2>
+  <form id="who-form" class="webui-who-form">
+    <div class="field">
+      <label class="label" for="who-permission">Permission</label>
+      <div class="control">
+        <div class="select">
+          <select id="who-permission" name="permission">
+            {% for permission in permissions %}
+            <option value="{{ permission }}"{% if permission == 'operation.power' %} selected{% endif %}>{{ permission }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label class="label" for="who-host">Host</label>
+      <div class="control">
+        <input class="input" id="who-host" name="host" type="text" required placeholder="c001" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <div class="field">
+      <div class="control">
+        <button class="button is-link" type="submit">Look up</button>
+      </div>
+    </div>
+  </form>
+  <div id="who-answer" class="mt-4" aria-live="polite"></div>
+</section>
+
+<h2 class="title is-5">Bindings</h2>
+<div class="table-container">
+  <table class="table is-fullwidth is-narrow">
+    <thead>
+      <tr>
+        <th>Group</th>
+        <th>Role</th>
+        <th>Permissions</th>
+        <th>Hosts</th>
+        <th>Until</th>
+      </tr>
+    </thead>
+    <tbody id="bindings">
+      <tr><td colspan="5" class="has-text-grey">Loading...</td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="has-text-grey is-size-7 mb-5">Users with a built-in role in the users file
+(<code>role:</code>) also have that role on every host.</p>
+
+<h2 class="title is-5">Roles</h2>
+<div class="table-container">
+  <table class="table is-fullwidth is-narrow">
+    <thead>
+      <tr>
+        <th>Role</th>
+        <th>Kind</th>
+        <th>Permissions</th>
+      </tr>
+    </thead>
+    <tbody id="roles">
+      <tr><td colspan="3" class="has-text-grey">Loading...</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// A list of permissions as tags
+function permissionTags(permissions) {
+  const cell = element('td');
+  const tags = element('div', 'tags');
+  for (const permission of permissions) {
+    tags.appendChild(element('span', 'tag', permission));
+  }
+  cell.appendChild(tags);
+  return cell;
+}
+
+
+async function loadAccess() {
+  const overview = await apiRequest('GET', 'api/access');
+  const bindings = document.getElementById('bindings');
+  bindings.replaceChildren();
+  if (overview.bindings.length === 0) {
+    const row = element('tr');
+    const cell = element('td', 'has-text-grey', 'No binding: only the built-in roles of the users file apply.');
+    cell.colSpan = 5;
+    row.appendChild(cell);
+    bindings.appendChild(row);
+  }
+  for (const binding of overview.bindings) {
+    const row = element('tr', binding.expired ? 'webui-expired' : '');
+    row.appendChild(element('td', '', binding.group));
+    row.appendChild(element('td', '', binding.role));
+    row.appendChild(permissionTags(binding.permissions));
+    row.appendChild(element('td', '', scopeText(binding.scope)));
+    const until = element('td', '', binding.until || '');
+    if (binding.expired) {
+      until.appendChild(document.createTextNode(' '));
+      until.appendChild(element('span', 'tag is-warning', 'expired'));
+    }
+    row.appendChild(until);
+    bindings.appendChild(row);
+  }
+  const roles = document.getElementById('roles');
+  roles.replaceChildren();
+  for (const role of overview.roles) {
+    const row = element('tr');
+    row.appendChild(element('td', '', role.name));
+    row.appendChild(element('td', '', role.builtin ? 'built-in' : 'custom'));
+    row.appendChild(permissionTags(role.permissions));
+    roles.appendChild(row);
+  }
+}
+
+
+document.getElementById('who-form').addEventListener('submit', async function (event) {
+  event.preventDefault();
+  const permission = document.getElementById('who-permission').value;
+  const host = document.getElementById('who-host').value.trim();
+  const answer = document.getElementById('who-answer');
+  answer.replaceChildren(element('p', 'has-text-grey', 'Looking up...'));
+  let who;
+  try {
+    who = await apiRequest('GET', 'api/access/who?permission=' + encodeURIComponent(permission) + '&host=' + encodeURIComponent(host));
+  } catch (error) {
+    answer.replaceChildren(element('p', 'has-text-danger', error.message));
+    return;
+  }
+  const lines = [];
+  lines.push(element('p', 'has-text-weight-semibold', who.permission + ' on ' + who.host));
+  lines.push(element('p', '', 'Groups: ' + (who.groups.length > 0 ? who.groups.join(', ') : 'none')));
+  lines.push(element('p', '', 'Local users: ' + (who.users.length > 0 ? who.users.join(', ') : 'none')));
+  answer.replaceChildren(...lines);
+});
+
+loadAccess().catch(function () {});
+</script>
+{% endblock %}

@@ -88,12 +88,12 @@ def test_session_controls_in_the_top_bar(demo, path):
 
 
 @pytest.mark.parametrize('user, level', [('op', 'operator'), ('admin', 'admin')])
-def test_user_and_level_in_the_session(demo, user, level):
+def test_user_and_roles_in_the_session(demo, user, level):
     page = parse(demo, '/webui/slurm/', user)
     session_texts = [text for text, chain in page.texts
                      if inside(chain, 'nav', 'webui-session') and not inside(chain, 'details', 'webui-settings')]
-    # The user menu button shows the user and level; its panel repeats them, then the actions
-    assert session_texts == [user, level, user, level, 'Switch user', 'About', 'Log out']
+    # The user menu button shows the user and roles; its panel repeats them, then the actions
+    assert session_texts == [user, level, user, level, 'My access', 'Switch user', 'About', 'Log out']
     menu_texts = [text for text, chain in page.texts if inside(chain, 'aside', 'webui-menu')]
     assert user not in menu_texts and level not in menu_texts and 'Session' not in menu_texts
 

@@ -8,10 +8,10 @@
 
 ## 2. Authorization in the packs
 
-- [ ] 2.1 `webui_auth.py`: load and compile `access.yml` and users' groups on file change, a local user's role as a binding on all hosts, end dates (UTC, inclusive), invalid entries ignored with an error, permission checks per route with login-only routes. Verify with unit tests for every `webui-authorization` scenario on permissions, roles, bindings, local users, expiry, hot reload and invalid entries.
-- [ ] 2.2 Scope helpers in `webui_auth.py`: one host allowed or not, the nodeset outside a scope, filtering a host list; AUDIT lines with `permission` and `outside`. Verify with unit tests, including the AUDIT line quoting.
-- [ ] 2.3 Every daemon: `ROUTE_LEVELS` becomes `ROUTE_PERMISSIONS` (table of the design); host routes check the host; drain, resume, power, boot, maintenance and probe check their whole nodeset before running anything; host and job lists filtered. Verify with tests per pack: an out-of-scope host gets 403, a partly out-of-scope nodeset gets 403 naming the outside hosts and runs nothing, scoped lists, and today's levels giving the same answers as before for viewer, operator and admin.
-- [ ] 2.4 `pack-input-validation` rules: entries with groups and no role accepted, entries with neither ignored. Verify with the existing users tests extended.
+- [x] 2.1 `webui_auth.py`: load and compile `access.yml` and users' groups on file change, a local user's role as a binding on all hosts, end dates (UTC, inclusive), invalid entries ignored with an error, permission checks per route with login-only routes. Verify with unit tests for every `webui-authorization` scenario on permissions, roles, bindings, local users, expiry, hot reload and invalid entries.
+- [x] 2.2 Scope helpers in `webui_auth.py`: one host allowed or not, the nodeset outside a scope, filtering a host list; AUDIT lines with `permission` and `outside`. Verify with unit tests, including the AUDIT line quoting.
+- [x] 2.3 Every daemon: `ROUTE_LEVELS` becomes `ROUTE_PERMISSIONS` (table of the design); host routes check the host; drain, resume, power, boot, maintenance and probe check their whole nodeset before running anything; host and job lists filtered. Verify with tests per pack: an out-of-scope host gets 403, a partly out-of-scope nodeset gets 403 naming the outside hosts and runs nothing, scoped lists, and today's levels giving the same answers as before for viewer, operator and admin.
+- [x] 2.4 `pack-input-validation` rules: entries with groups and no role accepted, entries with neither ignored. Verify with the existing users tests extended.
 
 ## 3. API descriptions
 

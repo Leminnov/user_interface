@@ -3,7 +3,8 @@
 bluebanquise-supervision-api: REST API and WebUI daemon of bluebanquise-supervision.
 
 Served by waitress (production WSGI server). Every request needs HTTP basic authentication, and
-the level given to each route in ROUTE_LEVELS (webui_auth.py, users of bluebanquise_webui_users).
+the permission given to each route in ROUTE_PERMISSIONS (webui_auth.py: users of
+bluebanquise_webui_users, access of bluebanquise_webui_roles and bluebanquise_webui_bindings).
 Every write action writes an AUDIT line in the journal.
 
 REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml):
@@ -66,25 +67,26 @@ CONTRACT = 1
 # From the worst to the best, for the state of the cluster
 STATES = ['error', 'unknown', 'ok', 'maintenance']
 
-# Who can do what: minimum level (viewer, operator, admin) of each route below, by the name of
-# its function. A route missing here is refused to everyone.
-ROUTE_LEVELS = {
+# Who can do what: the permission (webui_auth.PERMISSIONS) of each route below, by the name of its
+# function, or 'login' for any logged in user. A route missing here is refused to everyone. Routes
+# with a <hostname> are also refused for a host out of the scope of their permission.
+ROUTE_PERMISSIONS = {
     # REST API
-    'get_openapi': 'viewer',
-    'get_summary': 'viewer',
-    'get_hosts': 'operator',
-    'get_host': 'operator',
-    'get_host_summary': 'operator',
-    'get_host_events': 'operator',
-    'post_host_probe': 'operator',
-    'get_job': 'operator',
-    'post_host_acknowledge': 'operator',
-    'host_maintenance': 'operator',
-    'post_host_note': 'operator',
+    'get_openapi': 'cluster.read',
+    'get_summary': 'cluster.read',
+    'get_hosts': 'hosts.read',
+    'get_host': 'hosts.read',
+    'get_host_summary': 'hosts.read',
+    'get_host_events': 'hosts.read',
+    'post_host_probe': 'supervision.maintenance',
+    'get_job': 'hosts.read',
+    'post_host_acknowledge': 'supervision.annotate',
+    'host_maintenance': 'supervision.maintenance',
+    'post_host_note': 'supervision.annotate',
     # WebUI
-    'index_page': 'operator',
-    'host_page': 'operator',
-    'static_file': 'viewer',
+    'index_page': 'hosts.read',
+    'host_page': 'hosts.read',
+    'static_file': 'login',
 }
 
 
@@ -143,7 +145,7 @@ def contract_host(hostname, summary):
 @app.before_request
 def check_user():
     """User, password and level of every request (webui_auth.py)."""
-    return webui_auth.check_request(ROUTE_LEVELS)
+    return webui_auth.check_request(ROUTE_PERMISSIONS)
 
 
 @app.after_request
@@ -210,6 +212,9 @@ def get_hosts():
     summaries = []
     counts = {'ok': 0, 'error': 0, 'maintenance': 0, 'unknown': 0}
     for hostname in sorted(hosts):
+        # Only the hosts the user may see, and their counts
+        if not webui_auth.in_scope(hostname):
+            continue
         summary = common.host_summary(settings, hostname, hosts[hostname])
         counts[summary['state']] = counts[summary['state']] + 1
         summaries.append(summary)
@@ -269,6 +274,9 @@ def get_job(job_id):
         job = common.read_job(settings, job_id)
     if job is None:
         return error('No job {}'.format(job_id), 404)
+    refused = webui_auth.check_hosts([job['host']])
+    if refused is not None:
+        return refused
     return jsonify(job)
 
 
@@ -337,7 +345,8 @@ def page(template, **values):
         packs=settings['webui_packs'],
         pack_menu=[],
         user=g.user['name'],
-        level=g.user['role'],
+        roles=webui_auth.role_names(),
+        allowed=webui_auth.page_permissions(values.get('host')),
         **values,
     )
 

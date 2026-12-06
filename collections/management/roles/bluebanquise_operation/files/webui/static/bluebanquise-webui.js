@@ -18,12 +18,19 @@
 // This file is loaded at the end of <body>, so the page is already there when it runs.
 
 // URL prefix of the pack (for example /webui/supervision), host of a host page (empty on other
-// pages), and level of the logged in user (viewer, operator, admin). All are written by the
-// server in the <body> tag of webui_base.html. LEVEL only hides what the user can not use: every
-// request is still checked by the server.
+// pages), and the permissions of the logged in user on this page ({permission: true or false},
+// on the host of a host page). All are written by the server in the <body> tag of
+// webui_base.html. PERMISSIONS only hides what the user can not use: every request is still
+// checked by the server.
 const SCRIPT_ROOT = document.body.dataset.scriptRoot;
 const HOST = document.body.dataset.host;
-const LEVEL = document.body.dataset.level;
+const PERMISSIONS = JSON.parse(document.body.dataset.permissions || '{}');
+
+
+// True when the user has this permission on this page (on its host for a host page)
+function allowed(permission) {
+  return PERMISSIONS[permission] === true;
+}
 
 
 // Call the REST API of this pack, for example apiRequest('GET', 'api/hosts').
@@ -609,6 +616,82 @@ async function fillAbout() {
     clusterTable.replaceChildren(...await aboutClusters(clusters, range));
   }
 }
+
+// ─── My access ──────────────────────────────────────────────────────────────────
+
+// Hosts of a scope as written in the inventory: "all hosts", or groups (@name) and nodesets
+function scopeText(scope) {
+  if (scope === 'all') {
+    return 'all hosts';
+  }
+  const parts = [];
+  for (const group of scope.groups || []) {
+    parts.push('@' + group);
+  }
+  for (const nodeset of scope.nodesets || []) {
+    parts.push(nodeset);
+  }
+  return parts.join(', ');
+}
+
+
+async function fillMyAccess() {
+  const body = document.getElementById('my-access-body');
+  body.replaceChildren(element('p', 'has-text-grey', 'Reading your access...'));
+  const answer = await packRequest('cluster', 'api/me');
+  if (!answer.ok) {
+    body.replaceChildren(element('p', 'has-text-danger', 'Cannot read your access: ' + answer.error));
+    return;
+  }
+  const me = answer.data;
+  const parts = [];
+  parts.push(element('p', 'mb-2', me.user + ': ' + (me.groups.length > 0 ? 'groups ' + me.groups.join(', ') : 'no group')
+    + '; ' + (me.roles.length > 0 ? 'roles ' + me.roles.join(', ') : 'no role') + '.'));
+  const permissions = Object.keys(me.permissions);
+  if (permissions.length === 0) {
+    parts.push(element('p', '', 'You have no permission: ask an administrator for access.'));
+  } else {
+    const table = element('table', 'table is-fullwidth is-narrow');
+    const head = element('thead');
+    const headRow = element('tr');
+    headRow.appendChild(element('th', '', 'Permission'));
+    headRow.appendChild(element('th', '', 'Hosts'));
+    head.appendChild(headRow);
+    table.appendChild(head);
+    const rows = element('tbody');
+    for (const permission of permissions) {
+      const row = element('tr');
+      row.appendChild(element('td', '', permission));
+      row.appendChild(element('td', '', me.permissions[permission] === 'all' ? 'all hosts' : me.permissions[permission]));
+      rows.appendChild(row);
+    }
+    table.appendChild(rows);
+    const container = element('div', 'table-container');
+    container.appendChild(table);
+    parts.push(container);
+  }
+  if (me.bindings.length > 0) {
+    parts.push(element('h3', 'title is-6 mt-4 mb-2', 'Given by'));
+    const list = element('ul', 'webui-access-list');
+    for (const binding of me.bindings) {
+      const source = binding.group === null ? 'your user entry' : 'group ' + binding.group;
+      list.appendChild(element('li', '', binding.role + ' on ' + scopeText(binding.scope) + ', from ' + source
+        + (binding.until ? ', until ' + binding.until : '')));
+    }
+    parts.push(list);
+  }
+  body.replaceChildren(...parts);
+}
+
+const myAccessDialog = document.getElementById('my-access');
+document.getElementById('my-access-open').addEventListener('click', function () {
+  document.getElementById('user-menu').open = false;
+  myAccessDialog.showModal();
+  fillMyAccess();
+});
+document.getElementById('my-access-close').addEventListener('click', function () {
+  myAccessDialog.close();
+});
 
 document.getElementById('about-open').addEventListener('click', function () {
   document.getElementById('user-menu').open = false;

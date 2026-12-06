@@ -8,11 +8,16 @@ by the browser, which calls the API of each pack with the credentials of the use
 only serves the pages, and the hosts of the inventory (written by the role in hosts.yml).
 
 Served by waitress (production WSGI server). Every request needs HTTP basic authentication, and
-the level given to each route in ROUTE_LEVELS (webui_auth.py, users of bluebanquise_webui_users).
+the permission given to each route in ROUTE_PERMISSIONS (webui_auth.py: users of
+bluebanquise_webui_users, access of bluebanquise_webui_roles and bluebanquise_webui_bindings).
 
 REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml):
   GET /api/hosts          hosts of the inventory, with their function group (for the cluster map)
+                          and whether the user may open their page
   GET /api/hosts/<host>   inventory facts of a host: groups, network interfaces
+  GET /api/me             the user's own access: groups, roles, permissions and their scopes
+  GET /api/access         every role and binding (Access page)
+  GET /api/access/who     ?permission=...&host=...: the groups and local users having it there
   GET /api/about          versions of the federator (the other packs give theirs in their summary)
   GET /api/packs          the packs serving a summary, and the versions: read by the overview of
                           other clusters (cross-origin, bluebanquise_webui_allowed_origins)
@@ -22,6 +27,7 @@ WebUI (Jinja pages, Bulma, plain JavaScript):
   GET /hosts/<host>   host page: one tile per pack
   GET /packs          packs page: is each pack reachable, its version, the age of its data
   GET /api-docs       API explorer: Swagger UI on the OpenAPI description of every pack
+  GET /access         Access page: roles, bindings, who can do what on a host
   GET /static/...     CSS and JavaScript files
 
 The daemon listens on 127.0.0.1 only. Apache serves it under /webui/cluster/ (url_prefix of the
@@ -34,7 +40,7 @@ import re
 import sys
 
 import yaml
-from flask import Flask, Response, g, jsonify, render_template, send_from_directory
+from flask import Flask, Response, g, jsonify, render_template, request, send_from_directory
 from waitress import serve
 
 sys.path.insert(0, '/usr/lib/bluebanquise/bluebanquise-federator/lib')
@@ -52,22 +58,30 @@ app = Flask(__name__, static_folder=None)
 settings = None
 hosts = None
 
-# Who can do what: minimum level (viewer, operator, admin) of each route below, by the name of
-# its function. A route missing here is refused to everyone.
-ROUTE_LEVELS = {
+# Who can do what: the permission (webui_auth.PERMISSIONS) of each route below, by the name of its
+# function, or 'login' for any logged in user. A route missing here is refused to everyone. Routes
+# with a <hostname> are also refused for a host out of the scope of their permission.
+ROUTE_PERMISSIONS = {
     # REST API
-    'get_openapi': 'viewer',
-    'get_hosts': 'viewer',
-    'get_host': 'operator',
-    'get_about': 'viewer',
-    'get_packs': 'viewer',
+    'get_openapi': 'cluster.read',
+    'get_hosts': 'cluster.read',
+    'get_host': 'hosts.read',
+    'get_about': 'cluster.read',
+    'get_packs': 'cluster.read',
+    'get_me': 'login',
+    'get_access': 'access.read',
+    'get_access_who': 'access.read',
     # WebUI
-    'index_page': 'viewer',
-    'packs_page': 'viewer',
-    'host_page': 'operator',
-    'api_docs_page': 'viewer',
-    'static_file': 'viewer',
+    'index_page': 'cluster.read',
+    'packs_page': 'cluster.read',
+    'host_page': 'hosts.read',
+    'api_docs_page': 'cluster.read',
+    'access_page': 'access.read',
+    'static_file': 'login',
 }
+
+# A host name asked by /api/access/who: names only (no nodeset, no group)
+HOST_NAME = re.compile(r'^[A-Za-z0-9_.-]{1,255}$')
 
 
 # ─── logging ────────────────────────────────────────────────────────────────────
@@ -119,7 +133,7 @@ def error(message, code):
 @app.before_request
 def check_user():
     """User, password and level of every request (webui_auth.py)."""
-    return webui_auth.check_request(ROUTE_LEVELS)
+    return webui_auth.check_request(ROUTE_PERMISSIONS)
 
 
 @app.after_request
@@ -134,7 +148,9 @@ def cross_origin(response):
 def get_hosts():
     answer = []
     for hostname in sorted(hosts):
-        answer.append({'host': hostname, 'group': hosts[hostname]['group']})
+        # readable: the user may open the host page (hosts.read on this host)
+        answer.append({'host': hostname, 'group': hosts[hostname]['group'],
+                       'readable': webui_auth.in_scope(hostname, 'hosts.read')})
     return jsonify({'hosts': answer})
 
 
@@ -145,6 +161,30 @@ def get_host(hostname):
     answer = {'host': hostname}
     answer.update(hosts[hostname])
     return jsonify(answer)
+
+
+@app.route('/api/me', methods=['GET'])
+def get_me():
+    """The logged in user's own access (My access of the user menu): any logged in user."""
+    return jsonify(webui_auth.my_access())
+
+
+@app.route('/api/access', methods=['GET'])
+def get_access():
+    """Every role and binding of access.yml, expired bindings marked (Access page)."""
+    return jsonify(webui_auth.access_overview())
+
+
+@app.route('/api/access/who', methods=['GET'])
+def get_access_who():
+    """Groups having a permission on a host now, and the local users having it."""
+    permission = request.args.get('permission', '')
+    hostname = request.args.get('host', '')
+    if permission not in webui_auth.PERMISSIONS:
+        return error('permission must be one of: ' + ', '.join(webui_auth.PERMISSIONS), 400)
+    if not HOST_NAME.match(hostname):
+        return error('host must be a host name', 400)
+    return jsonify(webui_auth.who_can(permission, hostname))
 
 
 @app.route('/api/about', methods=['GET'])
@@ -200,11 +240,20 @@ def page(template, **values):
         webui_clusters=settings.get('clusters') or [],
         cluster_label=settings.get('cluster_label') or 'This cluster',
         packs=settings['webui_packs'],
-        pack_menu=[{'label': 'Packs', 'url': 'packs'}, {'label': 'API explorer', 'url': 'api-docs'}],
+        pack_menu=federator_menu(),
         user=g.user['name'],
-        level=g.user['role'],
+        roles=webui_auth.role_names(),
+        allowed=webui_auth.page_permissions(values.get('host')),
         **values,
     )
+
+
+def federator_menu():
+    """Pages of the federator in the left menu: Access only for those who may read it."""
+    menu = [{'label': 'Packs', 'url': 'packs'}, {'label': 'API explorer', 'url': 'api-docs'}]
+    if 'access.read' in g.access:
+        menu.append({'label': 'Access', 'url': 'access'})
+    return menu
 
 
 def other_packs():
@@ -260,6 +309,13 @@ def api_docs_page():
     OpenAPI description each pack serves. Requests of "Try it out" go to the packs with the login of
     the browser: same levels and checks as any client."""
     return page('api_docs.html', specs=api_specs())
+
+
+@app.route('/access', methods=['GET'])
+def access_page():
+    """Access page: roles, bindings, and who can do what on a host. Read only: access is set in the
+    inventory (bluebanquise_webui_roles, bluebanquise_webui_bindings)."""
+    return page('access.html', permissions=webui_auth.PERMISSIONS)
 
 
 @app.route('/static/<path:filename>', methods=['GET'])

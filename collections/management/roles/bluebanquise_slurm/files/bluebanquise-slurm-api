@@ -8,7 +8,8 @@ and the jobs written by the worker (bluebanquise-slurm-worker), and writes reque
 systemd unit lets it write into the requests folder only.
 
 Served by waitress (production WSGI server). Every request needs HTTP basic authentication, and
-the level given to each route in ROUTE_LEVELS (webui_auth.py, users of bluebanquise_webui_users).
+the permission given to each route in ROUTE_PERMISSIONS (webui_auth.py: users of
+bluebanquise_webui_users, access of bluebanquise_webui_roles and bluebanquise_webui_bindings).
 Every write action writes an AUDIT line in the journal.
 
 REST API (JSON, described by files/openapi.yaml, served at GET /api/openapi.yaml):
@@ -71,24 +72,25 @@ MAX_JOBS_LISTED = 50
 # Taken while checking that no running job holds the hosts of a new job, then writing it
 jobs_lock = threading.Lock()
 
-# Who can do what: minimum level (viewer, operator, admin) of each route below, by the name of
-# its function. A route missing here is refused to everyone.
-ROUTE_LEVELS = {
+# Who can do what: the permission (webui_auth.PERMISSIONS) of each route below, by the name of its
+# function, or 'login' for any logged in user. A route missing here is refused to everyone. Routes
+# with a <hostname> are also refused for a host out of the scope of their permission.
+ROUTE_PERMISSIONS = {
     # REST API
-    'get_openapi': 'viewer',
-    'get_summary': 'viewer',
-    'get_hosts': 'operator',
-    'get_host': 'operator',
-    'get_host_summary': 'operator',
-    'post_drain': 'operator',
-    'post_resume': 'operator',
-    'get_jobs': 'operator',
-    'get_job': 'operator',
+    'get_openapi': 'cluster.read',
+    'get_summary': 'cluster.read',
+    'get_hosts': 'hosts.read',
+    'get_host': 'hosts.read',
+    'get_host_summary': 'hosts.read',
+    'post_drain': 'slurm.drain',
+    'post_resume': 'slurm.drain',
+    'get_jobs': 'hosts.read',
+    'get_job': 'hosts.read',
     # WebUI
-    'index_page': 'operator',
-    'host_page': 'operator',
-    'job_page': 'operator',
-    'static_file': 'viewer',
+    'index_page': 'hosts.read',
+    'host_page': 'hosts.read',
+    'job_page': 'hosts.read',
+    'static_file': 'login',
 }
 
 
@@ -166,8 +168,11 @@ def nodeset_field(data, nodes):
 
 
 def start_job(action, nodeset, reason):
-    """Write the request of an action, unless a running job already holds one of its nodes.
-    Answers 202 and the job, or 409."""
+    """Write the request of an action, unless a node is out of the user's scope (403, nothing
+    done) or a running job already holds one of its nodes. Answers 202 and the job, or 409."""
+    refused = webui_auth.check_hosts(nodeset)
+    if refused is not None:
+        return refused
     with jobs_lock:
         busy = []
         for job in common.list_jobs(settings):
@@ -196,7 +201,7 @@ def start_job(action, nodeset, reason):
 @app.before_request
 def check_user():
     """User, password and level of every request (webui_auth.py)."""
-    return webui_auth.check_request(ROUTE_LEVELS)
+    return webui_auth.check_request(ROUTE_PERMISSIONS)
 
 
 @app.after_request
@@ -280,6 +285,9 @@ def get_hosts():
     answer = []
     counts = {'ok': 0, 'maintenance': 0, 'error': 0, 'unknown': 0}
     for name in sorted(state['nodes']):
+        # Only the nodes the user may see, and their counts
+        if not webui_auth.in_scope(name):
+            continue
         node = node_answer(name, state['nodes'][name], state['as_of'])
         answer.append(node)
         counts[node['state']] = counts[node['state']] + 1
@@ -362,6 +370,9 @@ def get_jobs():
     for job in common.list_jobs(settings):
         if hostname is not None and hostname not in common.job_hosts(job):
             continue
+        # Only the jobs whose nodes the user may all see
+        if not webui_auth.covers(common.job_hosts(job)):
+            continue
         answer.append(job)
         if len(answer) == MAX_JOBS_LISTED:
             break
@@ -375,6 +386,9 @@ def get_job(job_id):
         job = common.read_job(settings, job_id)
     if job is None:
         return error('No job {}'.format(job_id), 404)
+    refused = webui_auth.check_hosts(common.job_hosts(job))
+    if refused is not None:
+        return refused
     return jsonify(job)
 
 
@@ -406,7 +420,8 @@ def page(template, **values):
         packs=settings['webui_packs'],
         pack_menu=[],
         user=g.user['name'],
-        level=g.user['role'],
+        roles=webui_auth.role_names(),
+        allowed=webui_auth.page_permissions(values.get('host')),
         **values,
     )
 
@@ -425,8 +440,12 @@ def host_page(hostname):
 
 @app.route('/jobs/<job_id>', methods=['GET'])
 def job_page(job_id):
-    if not common.valid_job_id(job_id) or common.read_job(settings, job_id) is None:
+    job = common.read_job(settings, job_id) if common.valid_job_id(job_id) else None
+    if job is None:
         return error('No job {}'.format(job_id), 404)
+    refused = webui_auth.check_hosts(common.job_hosts(job))
+    if refused is not None:
+        return refused
     return page('job.html', job=job_id)
 
 

@@ -1,5 +1,6 @@
 """
-webui_auth.py: users, levels, JSON writes and audit lines (specs/pack-input-validation).
+webui_auth.py: users, JSON writes and audit lines (specs/pack-input-validation). Permissions,
+roles and scopes: test_webui_authorization.py.
 
 The four copies of webui_auth.py are identical (resources/workflow/check_duplicated_files.py), so
 they are tested through one pack, the Slurm one, with its real before_request chain.
@@ -109,7 +110,7 @@ def test_users_file_change_is_seen_without_restart(pack, webui_users):
     assert client.get('/api/summary', headers=basic('late')).status_code == 200
 
 
-# ─── levels and JSON writes ─────────────────────────────────────────────────────
+# ─── permissions and JSON writes ────────────────────────────────────────────────────
 
 def test_viewer_can_not_drain(client, capsys):
     response = client.post('/api/drain', json={'hosts': 'c001', 'reason': 'x'}, headers=basic('view'))
@@ -120,7 +121,7 @@ def test_viewer_can_not_drain(client, capsys):
     assert 'user="view"' in lines[0]
 
 
-def test_route_without_level_is_refused_to_admin(pack, webui_users, capsys):
+def test_route_without_permission_is_refused_to_admin(pack, webui_users, capsys):
     @pack.app.route('/api/unlisted', methods=['GET'])
     def unlisted():
         return 'should never be served'
@@ -128,12 +129,7 @@ def test_route_without_level_is_refused_to_admin(pack, webui_users, capsys):
     webui_users(pack.webui_auth, {'adm': 'admin'})
     response = pack.app.test_client().get('/api/unlisted', headers=basic('adm'))
     assert response.status_code == 403
-    assert 'no valid access level' in response.get_json()['error']
-
-
-def test_every_route_has_a_valid_level(pack):
-    for rule in pack.app.url_map.iter_rules():
-        assert pack.ROUTE_LEVELS.get(rule.endpoint) in pack.webui_auth.LEVELS, rule.rule
+    assert 'no valid permission' in response.get_json()['error']
 
 
 def test_form_post_is_refused(client, capsys):

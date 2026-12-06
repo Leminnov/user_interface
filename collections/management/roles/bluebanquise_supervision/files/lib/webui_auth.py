@@ -6,7 +6,7 @@
 #   collections/management/roles/bluebanquise_slurm/files/lib/webui_auth.py
 #   collections/management/roles/bluebanquise_supervision/files/lib/webui_auth.py
 """
-webui_auth.py: users, levels and audit lines, shared by every BlueBanquise WebUI pack.
+webui_auth.py: users, permissions and audit lines, shared by every BlueBanquise WebUI pack.
 
 Users
   Read from /etc/bluebanquise/webui/users.yml (inventory variable bluebanquise_webui_users,
@@ -15,10 +15,28 @@ Users
 
     users:
       "jdoe": {"password_hash": "scrypt:32768:8:1$...", "role": "operator"}
+      "gpu1": {"password_hash": "scrypt:32768:8:1$...", "groups": ["gpu-team"]}
 
-  The files are checked at every request, and read again as soon as one of them changes:
+  A user needs a built-in role (viewer, operator, admin: that role on every host), or groups, or
+  both. The files are checked at every request, and read again as soon as one of them changes:
   users.yml is shared by every pack, and the role of one pack can change it without restarting
   the daemons of the other packs. The user name "logout" is reserved (see Logout below).
+
+Access (/etc/bluebanquise/webui/access.yml, bluebanquise_webui_roles and
+bluebanquise_webui_bindings, templated by every pack role, read again when it changes):
+
+    roles:                                  # custom roles: permissions (PERMISSIONS below)
+      slurm-operator: ["cluster.read", "hosts.read", "slurm.drain"]
+    bindings:                               # a group gets a role on a scope, until a day (UTC)
+      - {"group": "hpc-ops", "role": "operator", "scope": "all", "until": null}
+      - {"group": "gpu-team", "role": "slurm-operator",
+         "scope": {"groups": ["mg_gpu"], "nodesets": ["gpu[01-04]"]}, "until": "2027-01-31"}
+    inventory_groups:                       # hosts of the inventory groups the scopes name
+      mg_gpu: ["c001", "c002"]
+
+  A user's permissions are those of the bindings of their groups (and of their built-in role),
+  each on the union of the scopes giving it. An invalid role or binding is ignored, with an error
+  in the journal: it never gives anything.
 
 Failed logins (users.yml only, bluebanquise_webui_login_* variables):
 
@@ -47,25 +65,29 @@ Cross-origin reads (several clusters on one overview, bluebanquise_webui_allowed
   with ?login=1 (the Connect button of the cluster's card). Browsers send a login they keep for
   this address only after a challenge.
 
-Levels, each one can do everything the previous one can:
-  viewer    cluster overview, and the summary of every pack
-  operator  everything about hosts: pack pages, actions
-  admin     inventory editing, and anything marked admin later
+Built-in roles: viewer (cluster.read), operator (every permission but access.read), admin (every
+permission).
 
 In a pack:
 
   import webui_auth
 
-  # Who can do what: minimum level of each route, by the name of its function.
-  # A route missing here is refused to everyone.
-  ROUTE_LEVELS = {
-      'get_hosts': 'operator',
+  # Who can do what: the permission of each route, by the name of its function, or 'login' for a
+  # route any logged in user may use. A route missing here is refused to everyone.
+  ROUTE_PERMISSIONS = {
+      'get_hosts': 'hosts.read',
       ...
   }
 
   @app.before_request
   def check_user():
-      return webui_auth.check_request(ROUTE_LEVELS)
+      return webui_auth.check_request(ROUTE_PERMISSIONS)
+
+  # A route with a <hostname> argument is checked against the scope of its permission before it
+  # runs. A route acting on a nodeset checks it before acting: None, or the 403 answer to return.
+  refused = webui_auth.check_hosts(nodes)
+
+  # Lists: webui_auth.in_scope(hostname), webui_auth.covers(nodeset text)
 
   @app.after_request
   def cross_origin(response):
@@ -77,7 +99,8 @@ In a pack:
   # In main(), before serving (allowed_origins: bluebanquise_webui_allowed_origins):
   webui_auth.start('supervision', settings.get('allowed_origins'))
 
-  # The logged in user, in any route: g.user['name'], g.user['role']
+  # The logged in user, in any route: g.user['name'], g.user['groups']; pages get
+  # webui_auth.role_names() and webui_auth.page_permissions(host)
 
 Print the hash of a password, for bluebanquise_webui_users:
   /usr/lib/bluebanquise/venv/bin/python3 webui_auth.py
@@ -95,19 +118,48 @@ import sys
 import threading
 import time
 
+import datetime
+
 import yaml
+from ClusterShell.NodeSet import NodeSet, NodeSetException
 from flask import Response, g, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 USERS_FILE = '/etc/bluebanquise/webui/users.yml'
 USERS_FOLDER = '/etc/bluebanquise/webui/users.d'
+ACCESS_FILE = '/etc/bluebanquise/webui/access.yml'
 
 # Name shown by the browser in its login window. The same in every pack: after one login, the
 # browser sends the same user and password to every pack (same address, same realm).
 REALM = 'BlueBanquise'
 
-# From the lowest to the highest
+# Built-in roles, also the role a user entry may have
 LEVELS = ['viewer', 'operator', 'admin']
+
+# Every permission a route can need (specs webui-authorization)
+PERMISSIONS = (
+    'cluster.read',             # cluster overview, summaries, API descriptions
+    'hosts.read',               # pack pages, hosts, jobs, events
+    'supervision.annotate',     # notes, acknowledgements
+    'supervision.maintenance',  # maintenance start and stop, probes
+    'slurm.drain',              # drain and resume
+    'operation.console',        # console logs
+    'operation.power',          # power on, off, reset
+    'operation.boot',           # next boot, reinstall
+    'access.read',              # the Access page
+)
+
+# Route marker: any logged in user (static files, My access)
+LOGIN_ONLY = 'login'
+
+BUILTIN_ROLES = {
+    'viewer': frozenset(['cluster.read']),
+    'operator': frozenset(p for p in PERMISSIONS if p != 'access.read'),
+    'admin': frozenset(PERMISSIONS),
+}
+
+# Format of an end date of a binding
+DATE_FORMAT = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
 
 WRITE_METHODS = ('POST', 'PUT', 'PATCH', 'DELETE')
 
@@ -122,9 +174,9 @@ UNKNOWN_USER_HASH = generate_password_hash('unknown user')
 # Name of the pack using this module, for audit lines. Set by start().
 pack = None
 
-# Last users and login settings read, and the state of the files they were read from:
-# (files state, users, login settings)
-users_cache = (None, {}, None)
+# Last users, login settings and access read, and the state of the files they were read from:
+# (files state, users, login settings, access)
+users_cache = (None, {}, None, None)
 
 # Reserved user name of the Log out button
 LOGOUT_USER = 'logout'
@@ -233,18 +285,43 @@ def users_files_state(paths):
     return state
 
 
+def valid_user(path, name, user):
+    """The entry of a user as used here, {'password_hash', 'role' (None when none), 'groups'
+    (tuple)}, or None when it can not log in (logged)."""
+    if not isinstance(user, dict) or not user.get('password_hash'):
+        logging.error('WebUI users file %s: user %s needs a password_hash, ignored', path, name)
+        return None
+    groups = user.get('groups', [])
+    if not isinstance(groups, list) or not all(isinstance(group, str) and group != '' for group in groups):
+        logging.error('WebUI users file %s: user %s: groups must be a list of group names, ignored', path, name)
+        return None
+    role = user.get('role')
+    if role is not None and role not in LEVELS:
+        logging.error('WebUI users file %s: user %s: role %r is not %s, role ignored',
+                      path, name, role, ', '.join(LEVELS))
+        role = None
+    if role is None and len(groups) == 0:
+        logging.error('WebUI users file %s: user %s needs a role (%s) or groups, ignored',
+                      path, name, ', '.join(LEVELS))
+        return None
+    return {'password_hash': user['password_hash'], 'role': role, 'groups': tuple(groups)}
+
+
 def load_files():
-    """Users and failed logins settings, read again only when a file changed, so a mistake in a
-    file is logged once, not at every request. Returns (users, login settings)."""
+    """Users, failed logins settings and access, read again only when a file changed, so a
+    mistake in a file is logged once, not at every request. Returns (users, login settings,
+    access)."""
     global users_cache
-    paths = [USERS_FILE] + sorted(glob.glob(os.path.join(USERS_FOLDER, '*.yml')))
+    paths = [USERS_FILE, ACCESS_FILE] + sorted(glob.glob(os.path.join(USERS_FOLDER, '*.yml')))
     state = users_files_state(paths)
     if state == users_cache[0]:
-        return users_cache[1], users_cache[2]
+        return users_cache[1], users_cache[2], users_cache[3]
 
     users = {}
     login = dict(LOGIN_DEFAULTS)
     for path in paths:
+        if path == ACCESS_FILE:
+            continue
         data = read_users_file(path)
         # Only users.yml sets the failed logins settings: they are shared by every pack
         if path == USERS_FILE:
@@ -256,15 +333,14 @@ def load_files():
             if name == LOGOUT_USER:
                 logging.error('WebUI users file %s: user name %s is reserved, ignored', path, name)
                 continue
-            if not isinstance(user, dict) or not user.get('password_hash') or user.get('role') not in LEVELS:
-                logging.error('WebUI users file %s: user %s needs a password_hash and a role (%s), ignored',
-                              path, name, ', '.join(LEVELS))
-                continue
-            users[name] = user
+            entry = valid_user(path, name, user)
+            if entry is not None:
+                users[name] = entry
+    access = load_access(ACCESS_FILE)
 
     # One assignment: other threads see the old or the new files, never a mix
-    users_cache = (state, users, login)
-    return users, login
+    users_cache = (state, users, login, access)
+    return users, login, access
 
 
 def load_users():
@@ -276,6 +352,287 @@ def load_users():
 def login_settings():
     """Failed logins settings of users.yml: {'max_failures': ..., 'failure_window': ...}."""
     return load_files()[1]
+
+
+def load_access_now():
+    """Roles and bindings of access.yml (see load_access)."""
+    return load_files()[2]
+
+
+# ─── access: roles, bindings, scopes ────────────────────────────────────────────
+
+def file_roles(path, data):
+    """{name: frozenset of permissions}: the built-in roles, then the valid custom roles."""
+    roles = dict(BUILTIN_ROLES)
+    custom = data.get('roles') or {}
+    if not isinstance(custom, dict):
+        logging.error('WebUI access file %s: "roles" must be a mapping of role names, ignored', path)
+        return roles
+    for name, permissions in custom.items():
+        if name in BUILTIN_ROLES:
+            logging.error('WebUI access file %s: role %s is a built-in role, ignored', path, name)
+            continue
+        if not isinstance(permissions, list) or len(permissions) == 0:
+            logging.error('WebUI access file %s: role %s needs a list of permissions, ignored', path, name)
+            continue
+        unknown = [p for p in permissions if p not in PERMISSIONS]
+        if unknown:
+            logging.error('WebUI access file %s: role %s: unknown permission(s) %s, role ignored',
+                          path, name, ', '.join(repr(p) for p in unknown))
+            continue
+        roles[str(name)] = frozenset(permissions)
+    return roles
+
+
+def binding_scope(scope, inventory_groups):
+    """(None for every host or a NodeSet, the scope as written) of a binding. Raises ValueError
+    with the reason when the scope is invalid."""
+    if scope == 'all':
+        return None, 'all'
+    if not isinstance(scope, dict) or set(scope) - {'groups', 'nodesets'}:
+        raise ValueError('scope must be "all" or {"groups": [...], "nodesets": [...]}')
+    nodes = NodeSet()
+    groups = scope.get('groups') or []
+    nodesets = scope.get('nodesets') or []
+    if not isinstance(groups, list) or not isinstance(nodesets, list) or len(groups) + len(nodesets) == 0:
+        raise ValueError('scope needs a list of groups or of nodesets')
+    for group in groups:
+        hosts = inventory_groups.get(group) if isinstance(group, str) else None
+        if not isinstance(hosts, list):
+            raise ValueError('inventory group {!r} has no hosts in inventory_groups'.format(group))
+        for host in hosts:
+            nodes.update(NodeSet(str(host)))
+    for text in nodesets:
+        try:
+            nodes.update(NodeSet(str(text)))
+        except NodeSetException as error:
+            raise ValueError('invalid nodeset {!r}: {}'.format(text, error))
+    return nodes, {'groups': list(groups), 'nodesets': [str(text) for text in nodesets]}
+
+
+def binding_until(until):
+    """The last day (datetime.date) of a binding, None when none. Raises ValueError."""
+    if until is None:
+        return None
+    if isinstance(until, datetime.date):
+        return until
+    if not isinstance(until, str) or not DATE_FORMAT.match(until):
+        raise ValueError('until must be a date, YYYY-MM-DD')
+    return datetime.datetime.strptime(until, '%Y-%m-%d').date()
+
+
+def load_access(path):
+    """{'roles': {name: permissions}, 'custom': [custom role names], 'bindings': [{'group',
+    'role', 'scope' (None or NodeSet), 'written' (scope as written), 'until' (date or None)}]}.
+    No file: the built-in roles and no binding (users then have the access of their role only)."""
+    access = {'roles': dict(BUILTIN_ROLES), 'custom': [], 'bindings': []}
+    if not os.path.exists(path):
+        return access
+    data = read_users_file(path)
+    roles = file_roles(path, data)
+    access['roles'] = roles
+    access['custom'] = sorted(name for name in roles if name not in BUILTIN_ROLES)
+    inventory_groups = data.get('inventory_groups') or {}
+    if not isinstance(inventory_groups, dict):
+        logging.error('WebUI access file %s: "inventory_groups" must be a mapping, ignored', path)
+        inventory_groups = {}
+    bindings = data.get('bindings') or []
+    if not isinstance(bindings, list):
+        logging.error('WebUI access file %s: "bindings" must be a list, ignored', path)
+        bindings = []
+    for number, binding in enumerate(bindings, start=1):
+        try:
+            if not isinstance(binding, dict):
+                raise ValueError('not a mapping')
+            group = binding.get('group')
+            if not isinstance(group, str) or group == '':
+                raise ValueError('group must be a group name')
+            role = binding.get('role')
+            if role not in roles:
+                raise ValueError('unknown role {!r}'.format(role))
+            scope, written = binding_scope(binding.get('scope', 'all'), inventory_groups)
+            until = binding_until(binding.get('until'))
+        except ValueError as error:
+            logging.error('WebUI access file %s: binding %d ignored: %s', path, number, error)
+            continue
+        access['bindings'].append({'group': group, 'role': role, 'scope': scope,
+                                   'written': written, 'until': until})
+    return access
+
+
+def today():
+    """The current day in UTC: a binding gives its role until the end of its last day (UTC)."""
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
+def user_bindings(name, user, access):
+    """Bindings of a user that are not over: those of their groups, then their built-in role on
+    every host (a binding of their own, group None)."""
+    day = today()
+    found = [b for b in access['bindings']
+             if b['group'] in user['groups'] and (b['until'] is None or day <= b['until'])]
+    if user.get('role') is not None:
+        found.append({'group': None, 'role': user['role'], 'scope': None, 'written': 'all', 'until': None})
+    return found
+
+
+def merge_scopes(bindings, access):
+    """{permission: None (every host) or NodeSet} given by these bindings."""
+    scopes = {}
+    for binding in bindings:
+        for permission in access['roles'][binding['role']]:
+            if permission in scopes and scopes[permission] is None:
+                continue
+            if binding['scope'] is None:
+                scopes[permission] = None
+            else:
+                merged = scopes.get(permission) or NodeSet()
+                merged = NodeSet(merged)
+                merged.update(binding['scope'])
+                scopes[permission] = merged
+    return scopes
+
+
+def scope_text(scope):
+    """'all', or the nodeset of a scope."""
+    return 'all' if scope is None else str(scope)
+
+
+# ─── scopes of the current request ──────────────────────────────────────────────
+
+def in_scope(hostname, permission=None):
+    """True when the permission of the route (or the one given) covers this host."""
+    if permission is None:
+        permission = g.permission
+    if permission not in g.access:
+        return False
+    scope = g.access[permission]
+    if scope is None:
+        return True
+    try:
+        return hostname in scope
+    except NodeSetException:
+        return False
+
+
+def as_nodeset(nodes):
+    """A NodeSet from a NodeSet, the text of a nodeset, or a list of host names."""
+    if isinstance(nodes, (str, NodeSet)):
+        return NodeSet(str(nodes))
+    return NodeSet.fromlist([str(node) for node in nodes])
+
+
+def outside_scope(nodes, permission=None):
+    """NodeSet of the hosts of nodes (a NodeSet, its text or a list of host names) the permission
+    of the route (or the one given) does not cover: empty when it covers all of them."""
+    if permission is None:
+        permission = g.permission
+    nodes = as_nodeset(nodes)
+    if permission not in g.access:
+        return nodes
+    scope = g.access[permission]
+    if scope is None:
+        return NodeSet()
+    return nodes.difference(scope)
+
+
+def covers(nodes):
+    """True when the permission of the route covers every host of nodes (a NodeSet, its text or a
+    list of host names)."""
+    try:
+        return len(outside_scope(nodes)) == 0
+    except NodeSetException:
+        return False
+
+
+def refuse_scope(outside):
+    """403 for hosts the permission of the route does not cover, naming them."""
+    message = '{} permission does not cover {}'.format(g.permission, outside)
+    logging.warning('%s %s refused to %s: %s', request.method, request.path, g.user['name'], message)
+    return refuse(403, message, hosts=str(outside), outside=str(outside))
+
+
+def check_hosts(nodes):
+    """None when the permission of the route covers every host of nodes (a NodeSet, its text or a
+    list of host names), else the 403 answer naming those outside: a request on several hosts is
+    all or nothing. Also for a job: its page and answer need every host of the job."""
+    try:
+        outside = outside_scope(nodes)
+    except NodeSetException:
+        # Not a nodeset: refused whole, named as written
+        return refuse_scope(nodes if isinstance(nodes, str) else ','.join(str(node) for node in nodes))
+    if len(outside) > 0:
+        return refuse_scope(outside)
+    return None
+
+
+def role_names():
+    """Names of the roles the logged in user has now, built-in role first."""
+    names = []
+    for binding in g.bindings:
+        if binding['role'] not in names:
+            names.append(binding['role'])
+    order = {name: index for index, name in enumerate(LEVELS)}
+    return sorted(names, key=lambda name: (order.get(name, len(LEVELS)), name))
+
+
+def page_permissions(hostname=None):
+    """{permission: True or False} for a page: whether the user has it, on this host for a host
+    page. Pages show only the actions allowed here (packs still check every request)."""
+    if hostname is None:
+        return {p: p in g.access for p in PERMISSIONS}
+    return {p: in_scope(hostname, p) for p in PERMISSIONS}
+
+
+def my_access():
+    """The logged in user's own access, for My access: groups, roles, permissions and scopes."""
+    return {
+        'user': g.user['name'],
+        'groups': list(g.user['groups']),
+        'roles': role_names(),
+        'permissions': {p: scope_text(g.access[p]) for p in PERMISSIONS if p in g.access},
+        'bindings': [{'group': b['group'], 'role': b['role'], 'scope': b['written'],
+                      'until': None if b['until'] is None else b['until'].isoformat()}
+                     for b in g.bindings],
+    }
+
+
+def access_overview():
+    """Every role and binding, for the Access page (expired bindings marked)."""
+    users, settings, access = load_files()
+    day = today()
+    return {
+        'roles': [{'name': name, 'builtin': name in BUILTIN_ROLES,
+                   'permissions': [p for p in PERMISSIONS if p in access['roles'][name]]}
+                  for name in LEVELS + access['custom']],
+        'bindings': [{'group': b['group'], 'role': b['role'],
+                      'permissions': [p for p in PERMISSIONS if p in access['roles'][b['role']]],
+                      'scope': b['written'],
+                      'until': None if b['until'] is None else b['until'].isoformat(),
+                      'expired': b['until'] is not None and day > b['until']}
+                     for b in access['bindings']],
+    }
+
+
+def who_can(permission, hostname):
+    """Groups having the permission on this host now, and the local users having it (through
+    those groups or their built-in role)."""
+    users, settings, access = load_files()
+    day = today()
+    groups = set()
+    for b in access['bindings']:
+        if permission in access['roles'][b['role']] and (b['until'] is None or day <= b['until']):
+            try:
+                covered = b['scope'] is None or hostname in b['scope']
+            except NodeSetException:
+                covered = False
+            if covered:
+                groups.add(b['group'])
+    local = []
+    for name, user in users.items():
+        if groups.intersection(user['groups']) or (user['role'] is not None and permission in BUILTIN_ROLES[user['role']]):
+            local.append(name)
+    return {'permission': permission, 'host': hostname, 'groups': sorted(groups), 'users': sorted(local)}
 
 
 # ─── failed logins ──────────────────────────────────────────────────────────────
@@ -350,12 +707,6 @@ def password_ok(user, password):
         return False
 
 
-def allowed(user, level, host=None):
-    """True when the user has at least this level. host is not used yet: it is the place where
-    tenants will be checked later (a user limited to some hosts), without changing any caller."""
-    return LEVELS.index(user['role']) >= LEVELS.index(level)
-
-
 # ─── checks of every request ────────────────────────────────────────────────────
 
 def login_required():
@@ -384,10 +735,10 @@ def cross_origin(response):
     return response
 
 
-def refuse(code, message):
+def refuse(code, message, hosts='', outside=''):
     """Answer refusing the request of a logged in user. A refused write gets its AUDIT line."""
     if request.method in WRITE_METHODS:
-        audit(request.method + ' ' + request.path, '', 'refused', message)
+        audit(request.method + ' ' + request.path, hosts, 'refused', message, outside=outside)
     return jsonify({'error': message}), code
 
 
@@ -397,7 +748,7 @@ def logged_out():
     return jsonify({'message': 'Logged out'}), 200
 
 
-def check_request(route_levels):
+def check_request(route_permissions):
     """Run before every request of the pack. Returns None when the request can go on, or the
     answer refusing it:
       200  the Log out button (see Logout above)
@@ -405,8 +756,8 @@ def check_request(route_levels):
            or the user logout
       429  too many failed logins from this client address (Retry-After: seconds to wait)
       415  a write request (POST, PUT, PATCH, DELETE) not sent as JSON
-      403  the user has not the level needed by the route, or the route has no valid level in
-           route_levels
+      403  the user has not the permission of the route, or not on the host of the route, or the
+           route has no valid permission in route_permissions
     Every request is checked, even from 127.0.0.1: otherwise any account of the management host
     could use the API without a password."""
     auth = request.authorization
@@ -420,7 +771,7 @@ def check_request(route_levels):
             return logged_out()
         return login_required()
 
-    users, settings = load_files()
+    users, settings, access = load_files()
     address = client_address()
     wait = throttled(address, settings)
     if wait > 0:
@@ -435,7 +786,11 @@ def check_request(route_levels):
     if not password_good:
         record_failure(address, name, settings)
         return login_required()
-    g.user = {'name': name, 'role': users[name]['role']}
+    user = users[name]
+    g.user = {'name': name, 'role': user['role'], 'groups': user['groups']}
+    g.bindings = user_bindings(name, user, access)
+    g.access = merge_scopes(g.bindings, access)
+    g.permission = route_permissions.get(request.endpoint, '')
 
     # A browser can not send a JSON request to another web site without its agreement (which
     # packs never give), while a simple form can be sent from anywhere: writes must be JSON, so
@@ -447,37 +802,47 @@ def check_request(route_levels):
     if request.endpoint is None:
         return None
 
-    level = route_levels.get(request.endpoint)
-    if level not in LEVELS:
-        logging.error('Route %s has no valid level in ROUTE_LEVELS (%r): refused to everyone', request.endpoint, level)
-        return refuse(403, 'This route has no valid access level, refused')
-    if not allowed(g.user, level):
-        logging.warning('%s %s refused to %s: %s level needed, user is %s',
-                        request.method, request.path, name, level, g.user['role'])
-        return refuse(403, '{} level needed, {} is {}'.format(level, name, g.user['role']))
+    permission = g.permission
+    if permission == LOGIN_ONLY:
+        return None
+    if permission not in PERMISSIONS:
+        logging.error('Route %s has no valid permission in ROUTE_PERMISSIONS (%r): refused to everyone',
+                      request.endpoint, permission)
+        return refuse(403, 'This route has no valid permission, refused')
+    if permission not in g.access:
+        logging.warning('%s %s refused to %s: %s permission needed', request.method, request.path, name, permission)
+        return refuse(403, '{} permission needed, {} does not have it'.format(permission, name))
+    # A route about one host: refused when the permission does not cover it
+    hostname = (request.view_args or {}).get('hostname')
+    if hostname is not None and not in_scope(hostname):
+        return refuse_scope(hostname)
     return None
 
 
 # ─── audit ──────────────────────────────────────────────────────────────────────
 
-def audit(action, hosts, result, message):
+def audit(action, hosts, result, message, outside=''):
     """One line per write request, in the journal of the pack, with the same format in every pack:
 
-    AUDIT user="jdoe" pack="supervision" action="maintenance.start" hosts="c001" result="ok" job="" message="..."
+    AUDIT user="jdoe" pack="supervision" permission="supervision.maintenance" action="maintenance.start" hosts="c001" result="ok" outside="" job="" message="..."
 
     result: ok (done), failed (refused by the pack: not in maintenance...), refused (refused by
-    check_request: level, not JSON; action is then the method and path of the request).
+    check_request: permission, scope, not JSON; action is then the method and path of the request).
+    permission is the permission of the route; outside, for a request refused for its scope, the
+    hosts the permission does not cover.
     job is the Automation job id, sent by Automation in the X-BlueBanquise-Job header (any user
     can send this header: it says where a request comes from, it proves nothing).
     Every value is quoted as JSON: quotes, new lines and other control characters are escaped,
     so no text can write a fake second line. Printed, not logged: the log level of the pack must
     never hide an audit line."""
-    line = 'AUDIT user={} pack={} action={} hosts={} result={} job={} message={}'.format(
+    line = 'AUDIT user={} pack={} permission={} action={} hosts={} result={} outside={} job={} message={}'.format(
         json.dumps(g.user['name']),
         json.dumps(pack),
+        json.dumps(getattr(g, 'permission', '')),
         json.dumps(action),
         json.dumps(hosts),
         json.dumps(result),
+        json.dumps(outside),
         json.dumps(request.headers.get('X-BlueBanquise-Job', '')),
         json.dumps(message),
     )

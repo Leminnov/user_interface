@@ -49,7 +49,9 @@ def federator(webui_users):
 def test_federator_hosts(federator):
     response = get(federator, '/api/hosts', 'view')
     assert response.status_code == 200
-    assert response.get_json()['hosts'][0] == {'host': 'c001', 'group': 'fn_compute'}
+    # readable: whether this user may open the host page (viewers may not)
+    assert response.get_json()['hosts'][0] == {'host': 'c001', 'group': 'fn_compute', 'readable': False}
+    assert get(federator, '/api/hosts', 'op').get_json()['hosts'][0]['readable'] is True
 
 
 def test_federator_about(federator):

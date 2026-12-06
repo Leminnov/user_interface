@@ -107,7 +107,9 @@ function renderPackTile(name, result) {
 // Cluster map: one box per group, one small colored square per host
 function renderMap(hosts, hostStates, hostTexts) {
   const groups = {};
+  const readable = {};
   for (const host of hosts) {
+    readable[host.host] = host.readable === true;
     if (!(host.group in groups)) {
       groups[host.group] = [];
     }
@@ -124,9 +126,9 @@ function renderMap(hosts, hostStates, hostTexts) {
       if (texts.length === 0) {
         texts = ['no pack reports this host'];
       }
-      // Host pages need the operator level: viewers get tiles without links
+      // Host pages need hosts.read on the host: other hosts get tiles without links
       let tile = element('span', 'tile-host state-' + hostState(hostStates[hostname]));
-      if (LEVEL !== 'viewer') {
+      if (readable[hostname]) {
         tile = element('a', 'tile-host state-' + hostState(hostStates[hostname]));
         tile.href = 'hosts/' + encodeURIComponent(hostname);
       }
