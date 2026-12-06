@@ -69,12 +69,16 @@ bluebanquise_webui_packs:
     label: Slurm
 ```
 
-Levels in Slurm:
+Permissions in Slurm (see [Access](../bluebanquise_federator/README.md#access)):
 
-| Page or route | Level |
-|---------------|-------|
-| `GET /api/summary` (federator contract) | `viewer` |
-| Everything else: pages, nodes, drain, resume, jobs | `operator` |
+| Page or route | Permission |
+|---------------|------------|
+| `GET /api/summary` (federator contract) | `cluster.read` |
+| Pages, nodes, jobs | `hosts.read` |
+| Drain and resume | `slurm.drain` |
+
+Each on the nodes of the request: a drain on several nodes is refused whole when one is outside the
+scope of the permission.
 
 ### 3. Apply the role
 
@@ -124,9 +128,9 @@ old (grey after 90 seconds).
 ## REST API
 
 The API is described in OpenAPI 3.1 by [files/openapi.yaml](files/openapi.yaml), installed with the
-pack and served at `GET /webui/slurm/api/openapi.yaml` (viewer level). Browse and try it in the
-API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its level in
-`x-bluebanquise-level`. A client can be generated from it, for example with
+pack and served at `GET /webui/slurm/api/openapi.yaml` (`cluster.read`). Browse and try it in the
+API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its permission in
+`x-bluebanquise-permission`. A client can be generated from it, for example with
 `openapi-python-client generate --path openapi.yaml --config config.yaml`, where `config.yaml`
 holds `content_type_overrides: {application/yaml: text/plain}` (the generator does not know YAML
 answers).
@@ -134,16 +138,16 @@ answers).
 Routes below are relative to `http://<management host>/webui/slurm/`. All of them need HTTP basic
 authentication. POST requests must be JSON (`Content-Type: application/json`).
 
-| Method | Route | Level | Description |
-|--------|-------|-------|-------------|
-| GET | `/api/summary` | viewer | State of the cluster and of every node (federator contract) |
-| GET | `/api/hosts` | operator | State of every node, counts, CPUs, jobs, and `error` when Slurm could not be read |
-| GET | `/api/hosts/<host>` | operator | State of a node: Slurm state, reason and its date, partitions |
-| GET | `/api/hosts/<host>/summary` | operator | State of a node (federator contract), plus `slurm_state`, `reason`, `drained` |
-| POST | `/api/drain` | operator | `{"hosts": "<nodeset>", "reason": "..."}`, answers `202` and a job |
-| POST | `/api/resume` | operator | `{"hosts": "<nodeset>"}`, answers `202` and a job |
-| GET | `/api/jobs` | operator | Last 50 jobs, the newest first, `?host=<host>` for the jobs of a node |
-| GET | `/api/jobs/<job>` | operator | A job: `state` (`running`, `success`, `failed`), `message`, `results` per node |
+| Method | Route | Permission | Description |
+|--------|-------|------------|-------------|
+| GET | `/api/summary` | `cluster.read` | State of the cluster and of every node (federator contract) |
+| GET | `/api/hosts` | `hosts.read` | State of every node, counts, CPUs, jobs, and `error` when Slurm could not be read |
+| GET | `/api/hosts/<host>` | `hosts.read` | State of a node: Slurm state, reason and its date, partitions |
+| GET | `/api/hosts/<host>/summary` | `hosts.read` | State of a node (federator contract), plus `slurm_state`, `reason`, `drained` |
+| POST | `/api/drain` | `slurm.drain` | `{"hosts": "<nodeset>", "reason": "..."}`, answers `202` and a job |
+| POST | `/api/resume` | `slurm.drain` | `{"hosts": "<nodeset>"}`, answers `202` and a job |
+| GET | `/api/jobs` | `hosts.read` | Last 50 jobs, the newest first, `?host=<host>` for the jobs of a node |
+| GET | `/api/jobs/<job>` | `hosts.read` | A job: `state` (`running`, `success`, `failed`), `message`, `results` per node |
 
 `hosts` is a node or a nodeset of Slurm nodes: names, ranges and lists (`c[001-004],login1`), no
 `@group`. The reason is at most 200 characters with its `[<user>] ` prefix.
@@ -163,7 +167,8 @@ curl -u jdoe http://127.0.0.1/webui/slurm/api/jobs/<job>
 | `/etc/bluebanquise/bluebanquise-slurm/bluebanquise-slurm.yml` | Settings (port, prefix, refresh interval, users) |
 | `/etc/bluebanquise/bluebanquise-slurm/hosts.yml` | Hosts of the inventory and their function group, for the map |
 | `/etc/sudoers.d/bluebanquise-slurm` | The sudo rule of the worker |
-| `/etc/bluebanquise/webui/users.yml` | WebUI users, levels and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/users.yml` | WebUI users, their roles, groups and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/access.yml` | Custom roles and bindings, shared by all WebUI packs |
 | `/var/lib/bluebanquise-slurm/state.yml` | State of every node, CPUs and jobs, written by the worker |
 | `/var/lib/bluebanquise-slurm/requests/<job>.yml` | An action asked through the API, waiting for the worker |
 | `/var/lib/bluebanquise-slurm/jobs/<job>.yml` | A job (kept 7 days), written by the worker |
@@ -180,6 +185,7 @@ curl -u jdoe http://127.0.0.1/webui/slurm/api/jobs/<job>
 | `bluebanquise_slurm_refresh_interval` | `30` | Seconds between two reads of the state of the nodes |
 | `bluebanquise_webui_packs` | Slurm only | Packs of the menu, shared by all packs |
 | `bluebanquise_webui_users` | `[]` | WebUI users, shared by all packs |
+| `bluebanquise_webui_roles`, `bluebanquise_webui_bindings` | `{}`, `[]` | Custom roles and bindings, see [Access](../bluebanquise_federator/README.md#access). Shared by all packs |
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |

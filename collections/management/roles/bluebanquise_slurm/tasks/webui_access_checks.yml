@@ -1,0 +1,158 @@
+---
+# DUPLICATED FILE: any change made to this file must be made identically in every copy below.
+# Copies:
+#   collections/management/roles/bluebanquise_federator/tasks/webui_access_checks.yml
+#   collections/management/roles/bluebanquise_operation/tasks/webui_access_checks.yml
+#   collections/management/roles/bluebanquise_slurm/tasks/webui_access_checks.yml
+#   collections/management/roles/bluebanquise_supervision/tasks/webui_access_checks.yml
+#
+# webui_access_checks.yml: checks of the inventory variables shared by every WebUI pack, before
+# users.yml and access.yml are rendered: users (bluebanquise_webui_users), failed logins settings,
+# custom roles (bluebanquise_webui_roles) and bindings (bluebanquise_webui_bindings). The packs
+# also check both files when they read them, and ignore any invalid entry (logged): these checks
+# stop the play before a mistake reaches them.
+# Permissions: the list of PERMISSIONS in files/lib/webui_auth.py (tests check both are equal).
+
+- name: "assert <|> Check WebUI users"
+  ansible.builtin.assert:
+    that:
+      - item['name'] is defined
+      - item['password_hash'] | default('') | string | length > 0
+      - item['role'] is not defined or item['role'] in ['viewer', 'operator', 'admin']
+      - item['groups'] is not defined or (item['groups'] is sequence and item['groups'] is not string and item['groups'] is not mapping)
+      - item['groups'] is not defined or item['groups'] | reject('string') | list | length == 0
+      - item['groups'] is not defined or item['groups'] | select('equalto', '') | list | length == 0
+      - item['role'] is defined or item['groups'] | default([]) | length > 0
+      - item['name'] | default('') != 'logout'
+    fail_msg: >-
+      bluebanquise_webui_users: user {{ item['name'] | default('?') }} needs a name, a
+      password_hash, and a role (viewer, operator or admin) or a list of groups, or both; the name
+      logout is reserved (Log out button)
+    quiet: true
+  loop: "{{ bluebanquise_webui_users | default([], true) }}"
+  loop_control:
+    label: "{{ item['name'] | default('?') }}"
+
+- name: "assert <|> Check WebUI users names are unique"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_users | default([], true) | map(attribute='name') | unique | length == bluebanquise_webui_users | default([], true) | length
+    fail_msg: "bluebanquise_webui_users: a user name is used twice"
+    quiet: true
+
+# Failed logins settings, shared by all WebUI packs (in users.yml)
+- name: "assert <|> Check WebUI failed logins settings"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_login_max_failures | default(10) is integer
+      - bluebanquise_webui_login_max_failures | default(10) > 0
+      - bluebanquise_webui_login_failure_window | default(300) is integer
+      - bluebanquise_webui_login_failure_window | default(300) > 0
+    fail_msg: "bluebanquise_webui_login_max_failures and bluebanquise_webui_login_failure_window must be positive integers"
+    quiet: true
+
+- name: "assert <|> Check WebUI custom roles"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_roles | default({}, true) is mapping
+    fail_msg: "bluebanquise_webui_roles must be a mapping: role name -> list of permissions"
+    quiet: true
+
+- name: "assert <|> Check each WebUI custom role"
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^[A-Za-z0-9_.-]+$')
+      - item.key not in ['viewer', 'operator', 'admin']
+      - item.value is sequence and item.value is not string and item.value is not mapping and item.value | length > 0
+      - >-
+        item.value | difference(['cluster.read', 'hosts.read', 'supervision.annotate',
+        'supervision.maintenance', 'slurm.drain', 'operation.console', 'operation.power',
+        'operation.boot', 'access.read']) | length == 0
+    fail_msg: >-
+      bluebanquise_webui_roles: role {{ item.key }}: the name must be letters, digits, _ . - and not
+      viewer, operator or admin (built-in roles); its permissions a list among cluster.read,
+      hosts.read, supervision.annotate, supervision.maintenance, slurm.drain, operation.console,
+      operation.power, operation.boot, access.read; got {{ item.value }}
+    quiet: true
+  loop: "{{ bluebanquise_webui_roles | default({}, true) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: "debug <|> Warn about WebUI custom roles without cluster.read"
+  ansible.builtin.debug:
+    msg: >-
+      bluebanquise_webui_roles: role {{ item.key }} has no cluster.read: its members can not open the
+      cluster overview (they can open the pack pages its other permissions allow)
+  loop: "{{ bluebanquise_webui_roles | default({}, true) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: "'cluster.read' not in item.value"
+
+- name: "assert <|> Check WebUI bindings"
+  ansible.builtin.assert:
+    that:
+      - bluebanquise_webui_bindings | default([], true) is sequence
+      - bluebanquise_webui_bindings | default([], true) is not string
+      - bluebanquise_webui_bindings | default([], true) is not mapping
+    fail_msg: "bluebanquise_webui_bindings must be a list of {group, role, hosts, until}"
+    quiet: true
+
+# A binding: group (users' groups, or IdP groups later), role (built-in or custom), hosts (absent
+# or "all": every host; else a list of @inventory_group and nodesets), until (last day, YYYY-MM-DD)
+- name: "assert <|> Check each WebUI binding"
+  ansible.builtin.assert:
+    that:
+      - item is mapping
+      - item.group is defined and item.group is string and item.group | length > 0
+      - item.role is defined and item.role in ['viewer', 'operator', 'admin'] + (bluebanquise_webui_roles | default({}, true) | list)
+      - item.hosts is not defined or item.hosts == 'all' or (item.hosts is sequence and item.hosts is not string and item.hosts is not mapping and item.hosts | length > 0)
+      - item.hosts is not defined or item.hosts == 'all' or item.hosts | reject('string') | list | length == 0
+    fail_msg: >-
+      bluebanquise_webui_bindings: {{ item }} needs a group, a role (viewer, operator, admin or one
+      of bluebanquise_webui_roles), and hosts absent, "all" or a list of @inventory_group and
+      nodesets
+    quiet: true
+  loop: "{{ bluebanquise_webui_bindings | default([], true) }}"
+  loop_control:
+    label: "{{ item.group | default('?') }}"
+
+- name: "assert <|> Check the inventory groups of WebUI bindings"
+  ansible.builtin.assert:
+    that:
+      - item.hosts | select('match', '^@') | map('regex_replace', '^@', '') | reject('in', groups) | list | length == 0
+    fail_msg: >-
+      bluebanquise_webui_bindings: group {{ item.group }}: unknown inventory group(s)
+      {{ item.hosts | select('match', '^@') | map('regex_replace', '^@', '') | reject('in', groups) | list | join(', ') }}
+    quiet: true
+  loop: "{{ bluebanquise_webui_bindings | default([], true) }}"
+  loop_control:
+    label: "{{ item.group }}"
+  when: item.hosts is defined and item.hosts != 'all'
+
+# Nodesets: names, ranges and lists, as the packs accept them (c[001-004],login1); no wildcard,
+# no space. The packs parse each one fully when they read access.yml.
+- name: "assert <|> Check the nodesets of WebUI bindings"
+  ansible.builtin.assert:
+    that:
+      - item.hosts | reject('match', '^@') | reject('match', '^[A-Za-z0-9_.\-\[\],]+$') | list | length == 0
+    fail_msg: >-
+      bluebanquise_webui_bindings: group {{ item.group }}: invalid nodeset(s)
+      {{ item.hosts | reject('match', '^@') | reject('match', '^[A-Za-z0-9_.\-\[\],]+$') | list | join(', ') }}
+      (names, ranges and lists only, for example c[001-004],login1; inventory groups start with @)
+    quiet: true
+  loop: "{{ bluebanquise_webui_bindings | default([], true) }}"
+  loop_control:
+    label: "{{ item.group }}"
+  when: item.hosts is defined and item.hosts != 'all'
+
+- name: "assert <|> Check the end dates of WebUI bindings"
+  ansible.builtin.assert:
+    that:
+      - item.until | string is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      - (item.until | string | to_datetime('%Y-%m-%d')) is defined
+    fail_msg: "bluebanquise_webui_bindings: group {{ item.group }}: until {{ item.until }} is not a date, YYYY-MM-DD"
+    quiet: true
+  loop: "{{ bluebanquise_webui_bindings | default([], true) }}"
+  loop_control:
+    label: "{{ item.group }}"
+  when: item.until is defined and item.until is not none

@@ -4,6 +4,14 @@
 
 ### Security
 
+- WebUI packs: access by permission instead of three levels. Every route needs one permission
+  (`cluster.read`, `hosts.read`, `slurm.drain`, `operation.power`...); built-in roles `viewer`,
+  `operator` and `admin` keep their former meaning, custom roles in `bluebanquise_webui_roles`.
+  Users may have `groups`; `bluebanquise_webui_bindings` give a role to a group on every host or
+  on inventory groups and nodesets, until a date. Requests outside the scope are refused (whole,
+  for several hosts), lists are filtered, pages show only the allowed actions, AUDIT lines name
+  the permission. My access (user menu) and the Access page of the federator show who can do
+  what. OpenAPI descriptions give `x-bluebanquise-permission` instead of `x-bluebanquise-level`.
 - WebUI packs: failed logins are throttled per client address
   (`bluebanquise_webui_login_max_failures`, `bluebanquise_webui_login_failure_window`), a Log out
   button ends the session in the browser, and `bluebanquise_webui_https_only` redirects plain

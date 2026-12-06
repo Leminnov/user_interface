@@ -54,12 +54,18 @@ bluebanquise_webui_packs:
     label: Operation
 ```
 
-Levels in Operation:
+Permissions in Operation (see [Access](../bluebanquise_federator/README.md#access)):
 
-| Page or route | Level |
-|---------------|-------|
-| `GET /api/summary` (federator contract) | `viewer` |
-| Everything else: pages, power state, actions, console logs, jobs | `operator` |
+| Page or route | Permission |
+|---------------|------------|
+| `GET /api/summary` (federator contract) | `cluster.read` |
+| Pages, power state, jobs | `hosts.read` |
+| Console logs | `operation.console` |
+| Power on, off, reset | `operation.power` |
+| Next boot device | `operation.boot` |
+
+Each on the hosts of the request: a request on several hosts is refused whole when one is outside
+the scope of the permission.
 
 ### 3. Apply the role
 
@@ -111,9 +117,9 @@ WebUI.
 ## REST API
 
 The API is described in OpenAPI 3.1 by [files/openapi.yaml](files/openapi.yaml), installed with the
-pack and served at `GET /webui/operation/api/openapi.yaml` (viewer level). Browse and try it in the
-API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its level in
-`x-bluebanquise-level`. A client can be generated from it, for example with
+pack and served at `GET /webui/operation/api/openapi.yaml` (`cluster.read`). Browse and try it in the
+API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its permission in
+`x-bluebanquise-permission`. A client can be generated from it, for example with
 `openapi-python-client generate --path openapi.yaml --config config.yaml`, where `config.yaml`
 holds `content_type_overrides: {application/yaml: text/plain}` (the generator does not know YAML
 answers).
@@ -121,18 +127,18 @@ answers).
 Routes below are relative to `http://<management host>/webui/operation/`. All of them need HTTP
 basic authentication. POST requests must be JSON (`Content-Type: application/json`).
 
-| Method | Route | Level | Description |
-|--------|-------|-------|-------------|
-| GET | `/api/summary` | viewer | Power state of the cluster and of every host (federator contract) |
-| GET | `/api/hosts` | operator | Power state of every host, and counts |
-| GET | `/api/hosts/<host>` | operator | Power state and BMC of a host |
-| GET | `/api/hosts/<host>/summary` | operator | Power state of a host (federator contract), plus `power`: `on`, `off` or `null` |
-| GET | `/api/hosts/<host>/console` | operator | Console log, `?offset=<n>&inode=<n>` for only what is new |
-| POST | `/api/power` | operator | `{"hosts": "<nodeset>", "action": "on\|off\|reset"}`, answers `202` and a job |
-| POST | `/api/boot` | operator | `{"hosts": "<nodeset>", "device": "pxe\|disk\|bios"}`, answers `202` and a job |
-| GET | `/api/jobs` | operator | Last 50 jobs, the newest first, `?host=<host>` for the jobs of a host |
-| GET | `/api/jobs/<job>` | operator | A job: `state` (`running`, `success`, `failed`), `message`, `results` per host, `command` |
-| GET | `/api/jobs/<job>/log` | operator | Logs of the bluebanquise-power command of a job (its stderr) |
+| Method | Route | Permission | Description |
+|--------|-------|------------|-------------|
+| GET | `/api/summary` | `cluster.read` | Power state of the cluster and of every host (federator contract) |
+| GET | `/api/hosts` | `hosts.read` | Power state of every host, and counts |
+| GET | `/api/hosts/<host>` | `hosts.read` | Power state and BMC of a host |
+| GET | `/api/hosts/<host>/summary` | `hosts.read` | Power state of a host (federator contract), plus `power`: `on`, `off` or `null` |
+| GET | `/api/hosts/<host>/console` | `operation.console` | Console log, `?offset=<n>&inode=<n>` for only what is new |
+| POST | `/api/power` | `operation.power` | `{"hosts": "<nodeset>", "action": "on\|off\|reset"}`, answers `202` and a job |
+| POST | `/api/boot` | `operation.boot` | `{"hosts": "<nodeset>", "device": "pxe\|disk\|bios"}`, answers `202` and a job |
+| GET | `/api/jobs` | `hosts.read` | Last 50 jobs, the newest first, `?host=<host>` for the jobs of a host |
+| GET | `/api/jobs/<job>` | `hosts.read` | A job: `state` (`running`, `success`, `failed`), `message`, `results` per host, `command` |
+| GET | `/api/jobs/<job>/log` | `hosts.read` | Logs of the bluebanquise-power command of a job (its stderr) |
 
 `hosts` is a host or a nodeset of hosts of the pack: names, ranges and lists
 (`c[001-004],login1`), no `@group`.
@@ -157,7 +163,8 @@ curl -u jdoe http://127.0.0.1/webui/operation/api/jobs/<job>
 |------|---------|
 | `/etc/bluebanquise/bluebanquise-operation/bluebanquise-operation.yml` | Settings (port, prefix, intervals, bluebanquise-power options) |
 | `/etc/bluebanquise/bluebanquise-operation/hosts.yml` | Hosts of the pack: function group, BMC, protocol (no credentials) |
-| `/etc/bluebanquise/webui/users.yml` | WebUI users, levels and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/users.yml` | WebUI users, their roles, groups and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/access.yml` | Custom roles and bindings, shared by all WebUI packs |
 | `/var/lib/bluebanquise-operation/power.yml` | Power state of every host, written by the worker |
 | `/var/lib/bluebanquise-operation/power-status.json` | Result of the last `bluebanquise-power --json ... power status` |
 | `/var/lib/bluebanquise-operation/power-status.log` | Logs of the last `bluebanquise-power --json ... power status` |
@@ -180,6 +187,7 @@ curl -u jdoe http://127.0.0.1/webui/operation/api/jobs/<job>
 | `bluebanquise_operation_power_delay` | `0` | `--delay` of bluebanquise-power: seconds between two hosts powered on or reset, against the power surge |
 | `bluebanquise_webui_packs` | Operation only | Packs of the menu, shared by all packs |
 | `bluebanquise_webui_users` | `[]` | WebUI users, shared by all packs |
+| `bluebanquise_webui_roles`, `bluebanquise_webui_bindings` | `{}`, `[]` | Custom roles and bindings, see [Access](../bluebanquise_federator/README.md#access). Shared by all packs |
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |

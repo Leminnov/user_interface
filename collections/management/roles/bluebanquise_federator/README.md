@@ -56,18 +56,13 @@ bluebanquise_webui_packs:
 
 When not set, the menu shows only the federator, and the overview has no tile.
 
-### 3. Users
+### 3. Users and access
 
 Users are shared by all WebUI packs: see the `bluebanquise_webui_users` variable in the
 [bluebanquise_supervision README](../bluebanquise_supervision/README.md#3-create-webui-users).
-Levels in the federator:
-
-| Page | Level |
-|------|-------|
-| Overview (`/webui/cluster/`), packs page | `viewer` |
-| Host pages | `operator` |
-
-A viewer sees the overview and the cluster map, without links to host pages.
+Who can do what is described in [Access](#access) below. In the federator, the overview, the packs
+page and the API explorer need `cluster.read`, host pages `hosts.read` on the host, and the Access
+page `access.read`. The map links only the hosts whose page the user may open.
 
 ### 4. Apply the role
 
@@ -108,7 +103,7 @@ bluebanquise_webui_allowed_origins:
 ```
 
 A listed address may only read the summaries (`GET /webui/<pack>/api/summary`) and the pack list
-(`GET /webui/cluster/api/packs`), with the user's own login and level on that cluster. Writes are
+(`GET /webui/cluster/api/packs`), with the user's own login and permissions on that cluster. Writes are
 never allowed from another address. Nothing is allowed when the list is empty (the default).
 
 **Cluster list.** Every page of every pack then shows a cluster button in the top bar, next to
@@ -129,6 +124,103 @@ an HTTPS page (the role refuses such a cluster when `bluebanquise_webui_https_on
 **Compatibility.** A pack of another cluster speaking another contract is not used for its state. A
 BlueBanquise version outside `bluebanquise_webui_compatible_bluebanquise` (default `>=3.0,<4.0`) is
 shown with a warning, and used. About lists every cluster and its packs with their versions.
+
+## Access
+
+Every route of every pack needs one **permission**. Permissions are grouped in **roles**, and
+**bindings** give a role to a **group** of users on some hosts. Everything is set in the inventory,
+once for all packs, and read by the packs without restart. Nothing can be changed from the WebUI.
+
+### Permissions
+
+| Permission | Allows | Pack |
+|------------|--------|------|
+| `cluster.read` | Cluster overview and map, packs page, API explorer, summaries and API descriptions | all |
+| `hosts.read` | Pack pages, host pages, hosts, jobs, events | all |
+| `supervision.annotate` | Notes, acknowledging an error | supervision |
+| `supervision.maintenance` | Starting and stopping a maintenance, probing now | supervision |
+| `slurm.drain` | Drain and resume | slurm |
+| `operation.console` | Console logs | operation |
+| `operation.power` | Power on, off, reset | operation |
+| `operation.boot` | Next boot device | operation |
+| `access.read` | The Access page (who can do what) | federator |
+
+Static files and My access only need a login.
+
+### Roles
+
+| Role | Permissions |
+|------|-------------|
+| `viewer` | `cluster.read` |
+| `operator` | every permission but `access.read` |
+| `admin` | every permission |
+
+These built-in roles keep the meaning of the former levels: an inventory with only `role:` users
+works as before, admins can also read the Access page. Custom roles are lists of permissions, in
+`bluebanquise_webui_roles`. A role without `cluster.read` gets a warning from the role: its members
+can not open the cluster overview.
+
+### Bindings and scopes
+
+A binding gives a role to a group (`group`), on `hosts`: absent (or `all`) for every host, or a list
+of inventory groups (`@name`) and nodesets (`c[001-064]`, names, ranges and lists). `until` ends the
+binding after that day (UTC), without redeploying. A user has every permission of the bindings of
+their groups, each on the union of their scopes; a user's own `role` is a binding of that role on
+every host. Local users list their groups in `bluebanquise_webui_users`.
+
+<!-- access-example: checked by tests/test_webui_access_role.py -->
+```yaml
+bluebanquise_webui_users:
+  - name: jdoe
+    password_hash: "scrypt:32768:8:1$..."
+    role: operator                      # operator on every host, as before
+  - name: gpu1
+    password_hash: "scrypt:32768:8:1$..."
+    groups: [gpu-team]
+
+bluebanquise_webui_roles:
+  slurm-operator: [cluster.read, hosts.read, slurm.drain]
+
+bluebanquise_webui_bindings:
+  - group: hpc-ops
+    role: operator                      # every host
+  - group: gpu-team
+    role: slurm-operator
+    hosts: ["@mg_gpu", "gpu[01-04]"]
+  - group: hw-vendor
+    role: operator
+    hosts: ["@rack_r12"]
+    until: "2027-01-31"
+```
+
+How the scope applies:
+
+* A request about one host (its page, its notes, its console) is refused (`403`) when the
+  permission does not cover the host.
+* A request on several hosts (drain, resume, power, boot) is refused whole when any host is outside
+  the scope, naming those hosts: nothing is done.
+* Host lists and job lists show only the hosts of the `hosts.read` scope, and the jobs whose hosts
+  are all in it. The summaries stay whole: anyone with `cluster.read` sees the state of every host
+  on the map.
+* Pages show only the actions the user may run on the hosts shown.
+
+Inventory groups are expanded to their hosts when a pack role runs (in
+`/etc/bluebanquise/webui/access.yml`): after changing the inventory groups, run a pack role.
+Nodesets need no run. A binding with an unknown role, an unknown inventory group, an invalid
+nodeset or date fails the role; a hand-edited `access.yml` with such an entry is ignored by the
+packs for that entry only (logged as an error).
+
+### Seeing access
+
+* **My access**, in the user menu of every page: your groups, roles, permissions and the hosts they
+  cover (`GET /webui/cluster/api/me`).
+* **Access** (`/webui/cluster/access`, `access.read`, in the menu): every binding, expired ones
+  marked, every role, and "who can do this on a host" (`GET /webui/cluster/api/access`,
+  `GET /webui/cluster/api/access/who?permission=operation.power&host=c001`). Group members are
+  listed for local users only.
+
+Every `AUDIT` line names the permission used, and for a request refused for its scope, the hosts
+outside it (`outside`).
 
 ## How the map is colored
 
@@ -152,7 +244,7 @@ the clock of the browser: keep the clocks of the admins' computers right.
 
 Every pack answers two routes for the federator (contract version 1), read by the browser:
 
-* `GET /webui/<pack>/api/summary` (viewer level): the state of the cluster and of every host:
+* `GET /webui/<pack>/api/summary` (`cluster.read`): the state of the cluster and of every host:
 
 ```
 {"contract": 1, "pack": "supervision", "version": "1.1.0", "as_of": 1794746670, "refresh": 1800,
@@ -162,7 +254,7 @@ Every pack answers two routes for the federator (contract version 1), read by th
  "hosts": {"c001": {"state": "ok", "text": "ok", "url": "hosts/c001", "as_of": 1794746670}}}
 ```
 
-* `GET /webui/<pack>/api/hosts/<host>/summary` (operator level): the same entry for one host, plus
+* `GET /webui/<pack>/api/hosts/<host>/summary` (`hosts.read` on the host): the same entry for one host, plus
   `contract` and `refresh`. `404` (as JSON) when the pack has nothing to say about the host.
 
 `as_of` is the time of the data, in seconds since 1970, `refresh` the seconds between two
@@ -174,9 +266,9 @@ pack (relative to the pack). Fields are only ever added: an incompatible change 
 ## REST API
 
 The API is described in OpenAPI 3.1 by [files/openapi.yaml](files/openapi.yaml), installed with the
-pack and served at `GET /webui/cluster/api/openapi.yaml` (viewer level). Browse and try it in the
-API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its level in
-`x-bluebanquise-level`. A client can be generated from it, for example with
+pack and served at `GET /webui/cluster/api/openapi.yaml` (`cluster.read`). Browse and try it in the
+API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its permission in
+`x-bluebanquise-permission`. A client can be generated from it, for example with
 `openapi-python-client generate --path openapi.yaml --config config.yaml`, where `config.yaml`
 holds `content_type_overrides: {application/yaml: text/plain}` (the generator does not know YAML
 answers).
@@ -184,18 +276,21 @@ answers).
 Routes below are relative to `http://<management host>/webui/cluster/`. All of them need HTTP
 basic authentication.
 
-| Method | Route | Level | Description |
-|--------|-------|-------|-------------|
-| GET | `/api/hosts` | viewer | Hosts of the inventory, with their function group |
-| GET | `/api/hosts/<host>` | operator | Groups and network interfaces of a host |
+| Method | Route | Permission | Description |
+|--------|-------|------------|-------------|
+| GET | `/api/hosts` | `cluster.read` | Hosts of the inventory, with their function group, and `readable`: the user may open the host page |
+| GET | `/api/hosts/<host>` | `hosts.read` | Groups and network interfaces of a host |
+| GET | `/api/me` | login | The user's groups, roles, permissions and their scopes |
+| GET | `/api/access` | `access.read` | Every role and binding, expired bindings marked |
+| GET | `/api/access/who` | `access.read` | `?permission=...&host=...`: the groups and local users having it there |
 
 ## API explorer
 
-`/webui/cluster/api-docs` (viewer level, **API explorer** in the menu) shows the REST API of every
+`/webui/cluster/api-docs` (`cluster.read`, **API explorer** in the menu) shows the REST API of every
 pack of `bluebanquise_webui_packs`, from the OpenAPI description each pack serves
 (`GET /webui/<pack>/api/openapi.yaml`). Choose the pack in the list (`?pack=<name>` in the address
 selects one). **Try it out** sends real requests to the pack, with the login of the browser: the
-level of the user, JSON-only writes and the failed logins throttling apply, and write operations
+permissions of the user, JSON-only writes and the failed logins throttling apply, and write operations
 really act on the cluster (with their AUDIT line). A stopped pack only shows its own load error.
 
 The page uses Swagger UI, vendored in `files/webui/static/swagger-ui/` so that it works without
@@ -205,7 +300,8 @@ Checked with Chromium 158 and Firefox 161 against the four real pack daemons on 
 - every pack renders its operations;
 - as operator, Try it out of `GET /api/hosts` gives 200, and of `POST /api/drain` gives 202 with
   an AUDIT `ok` line;
-- as viewer, `POST /api/drain` gives 403 with an AUDIT `refused` line;
+- as viewer, `POST /api/drain` gives 403 with an AUDIT `refused` line (checked with levels, before
+  permissions);
 - a stopped pack shows "Fetch error" for itself only;
 - no request leaves the WebUI address (Chromium network log).
 
@@ -229,7 +325,8 @@ To update Swagger UI (for example after a security release):
 |------|---------|
 | `/etc/bluebanquise/bluebanquise-federator/bluebanquise-federator.yml` | Settings (port, prefix, packs of the menu) |
 | `/etc/bluebanquise/bluebanquise-federator/hosts.yml` | Hosts of the inventory, with their groups and network interfaces |
-| `/etc/bluebanquise/webui/users.yml` | WebUI users, levels and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/users.yml` | WebUI users, their roles, groups and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/access.yml` | Custom roles, bindings and the hosts of the inventory groups they name, shared by all WebUI packs |
 | `/usr/lib/bluebanquise/bluebanquise-federator/` | Shared Python code (`lib/`), WebUI files (`webui/templates/` pages, `webui/static/` CSS and JavaScript) |
 | `/usr/sbin/bluebanquise-federator` | The daemon |
 | `<Apache configuration folder>/bluebanquise-webui-federator.conf` | Apache proxy to the daemon, under `/webui/cluster/`, and the `/webui/` redirection |
@@ -240,7 +337,9 @@ To update Swagger UI (for example after a security release):
 |----------|---------|-------------|
 | `bluebanquise_federator_api_port` | `8090` | WebUI daemon port, on `127.0.0.1` |
 | `bluebanquise_webui_packs` | the federator only | Packs of the menu and of the tiles: `name`, `label`. Shared by all packs |
-| `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role`. Shared by all packs |
+| `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` and/or `groups`. Shared by all packs |
+| `bluebanquise_webui_roles` | `{}` | Custom roles: name, list of permissions. Shared by all packs, see [Access](#access) |
+| `bluebanquise_webui_bindings` | `[]` | Bindings: `group`, `role`, `hosts` (absent: every host), `until`. Shared by all packs, see [Access](#access) |
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |

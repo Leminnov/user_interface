@@ -135,18 +135,21 @@ bluebanquise_webui_users:
   - name: jdoe
     password_hash: "scrypt:32768:8:1$..."
     role: operator
+  - name: gpu1
+    password_hash: "scrypt:32768:8:1$..."
+    groups: [gpu-team]
 ```
 
-Each user has a level (`role`), each level can do everything the previous one can:
+Each user has a built-in role (`role`: `viewer`, `operator` or `admin`, on every host), or groups
+whose bindings give their access, or both: see [Access](../bluebanquise_federator/README.md#access)
+in the federator README for permissions, custom roles, and bindings limited to some hosts. In
+Supervision, `viewer` sees only the summary on the cluster overview; host pages and reads need
+`hosts.read`, notes and acknowledgements `supervision.annotate`, maintenance and probes
+`supervision.maintenance`.
 
-| Level | Can |
-|-------|-----|
-| `viewer` | Cluster overview, and the summary of every pack. Nothing per host: no Supervision page. |
-| `operator` | Everything about hosts: Supervision pages, probe, acknowledge, maintenance, notes. |
-| `admin` | Everything an operator can, plus inventory editing (later packs). |
-
-The role writes the users to `/etc/bluebanquise/webui/users.yml`, read at every request: a new user
-or a new password works at once, without restarting anything.
+The role writes the users to `/etc/bluebanquise/webui/users.yml` and the access to
+`/etc/bluebanquise/webui/access.yml`, read at every request: a new user, password or binding works
+at once, without restarting anything.
 
 ### 4. Serve the WebUI with Apache
 
@@ -367,18 +370,20 @@ All pages are under `http://<management host>/webui/supervision/`, with the pack
 ## REST API
 
 The API is described in OpenAPI 3.1 by [files/openapi.yaml](files/openapi.yaml), installed with the
-pack and served at `GET /webui/supervision/api/openapi.yaml` (viewer level). Browse and try it in the
-API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its level in
-`x-bluebanquise-level`. A client can be generated from it, for example with
+pack and served at `GET /webui/supervision/api/openapi.yaml` (`cluster.read`). Browse and try it in the
+API explorer of the federator, `/webui/cluster/api-docs`. Each operation gives its permission in
+`x-bluebanquise-permission`. A client can be generated from it, for example with
 `openapi-python-client generate --path openapi.yaml --config config.yaml`, where `config.yaml`
 holds `content_type_overrides: {application/yaml: text/plain}` (the generator does not know YAML
 answers).
 
 Routes below are relative to `http://<management host>/webui/supervision/` (Apache), or to
 `http://127.0.0.1:8091/webui/supervision/` (the daemon itself, from the management host only).
-All routes need HTTP basic authentication, and the `operator` level (see
-[Create WebUI users](#3-create-webui-users)): a `viewer` gets `403`, except `GET /api/summary`,
-open to viewers (the cluster overview of the federator). POST and DELETE requests must
+All routes need HTTP basic authentication, and a permission (see
+[Access](../bluebanquise_federator/README.md#access)): `GET /api/summary` needs `cluster.read` (the
+cluster overview of the federator), reads `hosts.read`, notes and acknowledgements
+`supervision.annotate`, maintenance and probes `supervision.maintenance`, each on the host of the
+route. POST and DELETE requests must
 be sent as JSON (`Content-Type: application/json`): browsers can not send such requests from
 another web site, which protects the API from cross-site requests using the cached credentials of
 an admin. Texts (reasons, notes) must be one line of at most 1000 characters (no control
@@ -387,12 +392,12 @@ character: new line, tab...).
 Each write request writes one `AUDIT` line in the journal of the API daemon:
 
 ```
-AUDIT user="jdoe" pack="supervision" action="maintenance.start" hosts="c001" result="ok" job="" message="c001 is now in maintenance (DIMM swap)"
+AUDIT user="jdoe" pack="supervision" permission="supervision.maintenance" action="maintenance.start" hosts="c001" result="ok" outside="" job="" message="c001 is now in maintenance (DIMM swap)"
 ```
 
 `result` is `ok` (done), `failed` (refused by Supervision, for example stopping a maintenance that
-is not running), or `refused` (level too low, or not sent as JSON: `action` is then the method and
-path of the request). A request refused for a wrong password, a missing reason or an unknown host
+is not running), or `refused` (permission missing, host outside its scope, named in `outside`, or
+not sent as JSON: `action` is then the method and path of the request). A request refused for a wrong password, a missing reason or an unknown host
 did nothing and has no `AUDIT` line (the first one is logged as a warning).
 
 To read them: `journalctl -u bluebanquise-supervision-api -o cat | grep '^AUDIT'`. Apache's access
@@ -400,7 +405,7 @@ log has, for every request, the address of the browser, the user and the answer 
 
 | Method | Route | Body | Description |
 |--------|-------|------|-------------|
-| GET | `/api/summary` | | State of the cluster and of every host, for the federator (`viewer` level) |
+| GET | `/api/summary` | | State of the cluster and of every host, for the federator (`cluster.read`) |
 | GET | `/api/hosts` | | State of all hosts, and counts per state |
 | GET | `/api/hosts/<host>` | | State, maintenance and last probe results |
 | GET | `/api/hosts/<host>/summary` | | State of the host, for the federator |
@@ -475,7 +480,8 @@ For example, to alert on hosts in error: `bluebanquise_supervision_host_state{st
 |------|---------|
 | `/etc/bluebanquise/bluebanquise-supervision/bluebanquise-supervision.yml` | Settings (paths, intervals, timeouts, ports) |
 | `/etc/bluebanquise/bluebanquise-supervision/hosts.yml` | Supervised hosts: probes, actions, BMC credentials, expected values |
-| `/etc/bluebanquise/webui/users.yml` | WebUI users, levels and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/users.yml` | WebUI users, their roles, groups and password hashes, shared by all WebUI packs |
+| `/etc/bluebanquise/webui/access.yml` | Custom roles and bindings, shared by all WebUI packs |
 | `/etc/bluebanquise/webui/users.d/*.yml` | Service accounts (same format), dropped by the roles owning them |
 | `/usr/lib/bluebanquise/bluebanquise-supervision/` | Shared Python code (`lib/`), probes, WebUI files (`webui/templates/` pages, `webui/static/` CSS and JavaScript) |
 | `<Apache configuration folder>/bluebanquise-webui-supervision.conf` | Apache proxy to the API daemon, under `/webui/supervision/` |
@@ -537,7 +543,8 @@ are done under a per-host lock, so the daemons and the command line tool can wor
 | `bluebanquise_supervision_api_port` | `8091` | REST API and WebUI port, on `127.0.0.1` |
 | `bluebanquise_webui_packs` | this pack only | Packs of the WebUI left menu: `name`, `label`. Shared by all packs |
 | `bluebanquise_supervision_exporter_bind` / `_exporter_port` | `127.0.0.1` / `9810` | Prometheus exporter address |
-| `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` (`viewer`, `operator`, `admin`). Shared by all packs |
+| `bluebanquise_webui_users` | `[]` | WebUI users: `name`, `password_hash`, `role` (`viewer`, `operator`, `admin`) and/or `groups`. Shared by all packs |
+| `bluebanquise_webui_roles`, `bluebanquise_webui_bindings` | `{}`, `[]` | Custom roles and bindings, see [Access](../bluebanquise_federator/README.md#access). Shared by all packs |
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |

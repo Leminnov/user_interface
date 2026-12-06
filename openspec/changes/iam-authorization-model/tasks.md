@@ -2,9 +2,9 @@
 
 ## 1. Inventory and access file
 
-- [ ] 1.1 New duplicated template `webui_access.yml.j2` (federator copy, then operation, slurm, supervision; listed in the duplicated files check) rendering roles, bindings and the hosts of the inventory groups they name; `webui_users.yml.j2` renders `groups`. Every pack role renders `/etc/bluebanquise/webui/access.yml` (0640, group `bluebanquise-webui`). Verify the duplicated files check passes and a test renders both templates from a sample inventory to the expected YAML.
-- [ ] 1.2 Role validation in every pack role: unknown permission, unknown role, unknown inventory group, invalid nodeset characters, invalid date, custom role named like a built-in role fail with a message naming the entry; a custom role without `cluster.read` prints a warning. Verify with tests on each failing case and ansible-lint.
-- [ ] 1.3 Document the variables, permissions table, built-in roles and scopes in the federator README (and point to it from the other pack READMEs). Verify the documented example inventory passes the role validation of 1.2.
+- [x] 1.1 New duplicated template `webui_access.yml.j2` (federator copy, then operation, slurm, supervision; listed in the duplicated files check) rendering roles, bindings and the hosts of the inventory groups they name; `webui_users.yml.j2` renders `groups`. Every pack role renders `/etc/bluebanquise/webui/access.yml` (0640, group `bluebanquise-webui`). Verify the duplicated files check passes and a test renders both templates from a sample inventory to the expected YAML.
+- [x] 1.2 Role validation in every pack role: unknown permission, unknown role, unknown inventory group, invalid nodeset characters, invalid date, custom role named like a built-in role fail with a message naming the entry; a custom role without `cluster.read` prints a warning. Verify with tests on each failing case and ansible-lint.
+- [x] 1.3 Document the variables, permissions table, built-in roles and scopes in the federator README (and point to it from the other pack READMEs). Verify the documented example inventory passes the role validation of 1.2.
 
 ## 2. Authorization in the packs
 

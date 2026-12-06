@@ -7,3 +7,6 @@ waitress>=3,<4
 PyYAML>=6,<7
 ClusterShell>=1.9,<2
 requests>=2.31,<3
+# Runs the inventory checks and templates of WebUI access (tests/test_webui_access_role.py);
+# 2.15 is the last release for Python 3.9 controllers
+ansible-core>=2.15,<3
