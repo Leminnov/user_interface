@@ -16,6 +16,8 @@
     bluebanquise_webui_oidc_allow_http: true
     bluebanquise_webui_oidc_session_idle: "{{ lab_idle | int }}"
     bluebanquise_webui_emergency_port: 8443
+    bluebanquise_webui_oidc_api_tokens: true
+    bluebanquise_webui_oidc_jwks_uri: http://localhost:5556/dex/keys
   tasks:
     - name: Check the login settings as the roles do
       ansible.builtin.import_tasks: ../../../collections/management/roles/bluebanquise_federator/tasks/webui_access_checks.yml

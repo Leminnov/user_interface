@@ -211,6 +211,7 @@ def test_local_mode_apache_file_only_removes_identity_headers(tmp_path):
         'RequestHeader unset X-BlueBanquise-Auth early',
         'RequestHeader unset X-BlueBanquise-User early',
         'RequestHeader unset X-BlueBanquise-Groups early',
+        'RequestHeader unset X-BlueBanquise-Client early',
     ]
 
 
@@ -405,9 +406,9 @@ def test_identity_provider_tokens_in_the_apache_file(tmp_path):
     lines = directives(files['access.conf'])
     for expected in (
         'OIDCOAuthVerifyJwksUri https://idp.example.com/realms/hpc/protocol/openid-connect/certs',
-        'OIDCOAuthVerifyIssuer https://idp.example.com/realms/hpc/',
-        'OIDCOAuthVerifyAudience "bluebanquise-webui"',
         'OIDCOAuthRemoteUserClaim sub',
+        'Require claim "iss:https://idp.example.com/realms/hpc/"',
+        'Require claim "aud:bluebanquise-webui"',
         'AuthType auth-openidc',
         'RequestHeader set X-BlueBanquise-Auth "token" "expr=%{AUTH_TYPE} == \'oauth20\'"',
         'RequestHeader set X-BlueBanquise-Client "expr=%{reqenv:OIDC_CLAIM_azp}" "expr=%{AUTH_TYPE} == \'oauth20\'"',

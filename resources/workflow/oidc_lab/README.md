@@ -11,7 +11,7 @@ browser --> Apache + mod_auth_openidc (localhost:8280) --Unix sockets--> the fou
 ```
 
 - **glauth**: an LDAP server whose users and groups are in `glauth.cfg`.
-- **Dex**: the identity provider, with its LDAP connector: the bridge documented for sites with
+- **Dex** (2.46): the identity provider, with its LDAP connector: the bridge documented for sites with
   only LDAP or FreeIPA (`dex.yaml`).
 - **WebUI**: Debian's Apache and `mod_auth_openidc`, with the Apache files rendered from the role
   templates by `render.yml` (after the roles' own checks of the login settings); the packs run
@@ -52,6 +52,17 @@ The emergency listener is on `127.0.0.1:8443` inside the pod, with the demo's lo
 
 ```
 podman exec bluebanquise-oidc-lab-webui curl -u op:op-pw http://127.0.0.1:8443/webui/cluster/api/me
+```
+
+Scripts: Dex (2.46) gives client credentials tokens for the WebUI to `nightly-drain` (bound by
+client id: drain and resume of the GPU nodes); `other-service` is not trusted by the WebUI, so its
+tokens are refused. Tokens live 2 minutes in the lab.
+
+```
+TOKEN=$(curl -s -u nightly-drain:nightly-drain-secret -d grant_type=client_credentials \
+  -d "scope=openid audience:server:client_id:bluebanquise-webui" http://localhost:5556/dex/token \
+  | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])")
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8280/webui/cluster/api/me
 ```
 
 Dex keeps no login session of its own: after Log out, it asks for the password again. It offers

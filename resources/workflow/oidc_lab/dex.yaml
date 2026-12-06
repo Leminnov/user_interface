@@ -10,12 +10,28 @@ logger:
 oauth2:
   skipApprovalScreen: true
   responseTypes: [code]
+  # client_credentials: Dex 2.46 or later
+  grantTypes: [authorization_code, refresh_token, client_credentials]
+# Short, so the lab can check that an expired token is refused (WebUI sessions are Apache's)
+expiry:
+  idTokens: 2m
 staticClients:
   - id: bluebanquise-webui
     name: BlueBanquise WebUI (lab)
     secret: lab-client-secret
     redirectURIs:
       - http://localhost:8280/webui/oidc-callback
+    # Scripts of these clients may get tokens for the WebUI (scope
+    # audience:server:client_id:bluebanquise-webui): their audience is then the WebUI
+    trustedPeers: [nightly-drain]
+  # A script (client credentials): bound by client id in the demo access (client: nightly-drain)
+  - id: nightly-drain
+    name: Nightly drain (lab script)
+    secret: nightly-drain-secret
+  # A script the WebUI does not trust: its tokens are for itself only
+  - id: other-service
+    name: Other service (lab)
+    secret: other-service-secret
 connectors:
   - type: ldap
     id: ldap

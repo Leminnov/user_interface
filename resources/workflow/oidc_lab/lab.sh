@@ -19,7 +19,7 @@ case "$1" in
         podman build -q -t "$IMAGE" "$HERE"
         podman pod create --name "$POD" -p 127.0.0.1:8280:80 -p 127.0.0.1:5556:5556
         podman run -d --pod "$POD" --name "$POD-ldap" -v "$HERE/glauth.cfg:/app/config/config.cfg:ro" docker.io/glauth/glauth:v2.4.0
-        podman run -d --pod "$POD" --name "$POD-dex" -v "$HERE/dex.yaml:/etc/dex/config.yaml:ro" ghcr.io/dexidp/dex:v2.44.0 dex serve /etc/dex/config.yaml
+        podman run -d --pod "$POD" --name "$POD-dex" -v "$HERE/dex.yaml:/etc/dex/config.yaml:ro" ghcr.io/dexidp/dex:v2.46.0 dex serve /etc/dex/config.yaml
         podman run -d --pod "$POD" --name "$POD-webui" -v "$REPO:/src:ro" -v "$HERE/build/conf:/lab/conf:ro" -e "LAB_AUTH=${LAB_AUTH:-oidc}" \
             -e "LAB_PEER=${LAB_PEER:-}" "$IMAGE"
         echo "WebUI: http://localhost:8280/webui/ (users of glauth.cfg, password <user>-pw)"

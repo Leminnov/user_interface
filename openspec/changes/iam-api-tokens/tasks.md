@@ -12,5 +12,5 @@
 
 ## 3. Demo, lab and verification
 
-- [ ] 3.1 Demo local token `demo-reader`; lab: Dex script client with cross-client audience, short token lifetime, a client binding; lab checks with `curl`: a client credentials token drains in its scope and nowhere else, a token for another audience and an expired token get 401, a token on a page gets no page, browser sessions unchanged. Verify all pass.
-- [ ] 3.2 Documentation (federator README: API tokens in both modes, Keycloak, Entra ID and Dex client setup, `curl` examples; changelog), then full verification: unit tests on Python 3.13 and 3.9, flake8, yamllint, ansible-lint, OpenAPI and duplicated files checks, the browser checks in `local` mode and the lab checks. Verify all pass.
+- [x] 3.1 Demo local token `demo-reader`; lab: Dex script client with cross-client audience, short token lifetime, a client binding; lab checks with `curl`: a client credentials token drains in its scope and nowhere else, a token for another audience and an expired token get 401, a token on a page gets no page, browser sessions unchanged. Verify all pass.
+- [x] 3.2 Documentation (federator README: API tokens in both modes, Keycloak, Entra ID and Dex client setup, `curl` examples; changelog), then full verification: unit tests on Python 3.13 and 3.9, flake8, yamllint, ansible-lint, OpenAPI and duplicated files checks, the browser checks in `local` mode and the lab checks. Verify all pass.

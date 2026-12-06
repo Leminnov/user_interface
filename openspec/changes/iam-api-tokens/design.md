@@ -49,8 +49,8 @@ Enabled by `bluebanquise_webui_oidc_api_tokens: true` (off by default: no token 
 | Directive | From |
 |---|---|
 | `OIDCOAuthVerifyJwksUri` | `bluebanquise_webui_oidc_jwks_uri` (required: Keycloak `<issuer>/protocol/openid-connect/certs`, Entra `https://login.microsoftonline.com/<tenant>/discovery/v2.0/keys`, Dex `<issuer>/keys`) |
-| `OIDCOAuthVerifyIssuer` | `bluebanquise_webui_oidc_issuer` |
-| `OIDCOAuthVerifyAudience` | `bluebanquise_webui_oidc_api_audience` (default: the client id) |
+| `Require claim "iss:..."` | `bluebanquise_webui_oidc_issuer` |
+| `Require claim "aud:..."` (any of) | the client id, `bluebanquise_webui_oidc_api_audience` (default: the client id) |
 | `OIDCOAuthRemoteUserClaim` | `sub` (always present) |
 
 and, for token requests only (`expr=%{AUTH_TYPE} == 'oauth20'`), `X-BlueBanquise-Auth: token`,
@@ -83,6 +83,22 @@ clients next to groups; "who can" lists clients too.
 - Lab: Dex gets a script client (`nightly-drain`, client credentials) trusted by the WebUI client
   (cross-client audience `audience:server:client_id:bluebanquise-webui`), a client binding in the
   demo access, short token lifetimes to check expiry; `curl` checks.
+
+## As implemented
+
+- **Issuer and audience by `Require claim`**: `mod_auth_openidc` 2.4.15 to 2.4.17 (the supported
+  OS) has no `OIDCOAuthVerifyIssuer` or `OIDCOAuthVerifyAudience` (newer releases); the API
+  location requires `iss` and `aud` (the client id or the API audience) with `Require claim`,
+  which applies to sessions (their ID token) and tokens alike. Checked in the lab: a token of a
+  client the WebUI does not trust (audience its own) gets 401.
+- **Dex 2.46** gives client credentials tokens (2.44 does not); the WebUI client trusts the script
+  client (`trustedPeers`), whose tokens then carry the WebUI audience and `azp`.
+- **Local tokens** are parsed from `users.yml` with the access file (`access['tokens']`), so a
+  change of either file is seen at the next request.
+- **Lab results**: script token with a client binding drains in its scope only, no other
+  permission; another service's token, a forged token and an expired one (2 min lifetime) get
+  401; a token on a page is sent to the login; identity headers sent with or without a token are
+  ignored; browser sessions unchanged (23/23, 6/6).
 
 ## Risks / Trade-offs
 

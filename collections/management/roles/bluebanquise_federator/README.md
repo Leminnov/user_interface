@@ -162,7 +162,9 @@ can not open the cluster overview.
 
 ### Bindings and scopes
 
-A binding gives a role to a group (`group`), on `hosts`: absent (or `all`) for every host, or a list
+A binding gives a role to a group (`group`), or to a script's identity (`client`: an identity
+provider client id or a local API token name, see [API tokens](#api-tokens); it matches only
+requests made with a token, never a person), on `hosts`: absent (or `all`) for every host, or a list
 of inventory groups (`@name`) and nodesets (`c[001-064]`, names, ranges and lists). `until` ends the
 binding after that day (UTC), without redeploying. A user has every permission of the bindings of
 their groups, each on the union of their scopes; a user's own `role` is a binding of that role on
@@ -309,6 +311,81 @@ anywhere else: keep only emergency accounts in `bluebanquise_webui_users`.
 
 To try all this locally: [OIDC lab](../../../../resources/workflow/oidc_lab/README.md).
 
+## API tokens
+
+Scripts and tools call the REST API (`/webui/<pack>/api/...`, never the pages) with a token of
+their own, `Authorization: Bearer <token>`, instead of a person's password. A token gets the
+permissions of the bindings of its groups, or of a binding naming its client; AUDIT lines and My
+access name it `token:<name>` or `client:<client id>`.
+
+### Local mode: local API tokens
+
+Make a token and its hash on any host with the collection (the token is shown once):
+
+```
+/usr/lib/bluebanquise/venv/bin/python3 /usr/lib/bluebanquise/bluebanquise-federator/lib/webui_auth.py token backup
+```
+
+Give the token to the script (its secret store), and only the hash to the inventory:
+
+```yaml
+bluebanquise_webui_api_tokens:
+  - name: backup
+    token_hash: "sha256:83e5..."
+    groups: [readers]               # optional: or a binding with client: backup
+    until: "2027-06-30"             # optional: last day (UTC)
+```
+
+```
+curl -H "Authorization: Bearer $TOKEN" https://<management host>/webui/slurm/api/hosts
+```
+
+Only the hash is stored (`users.yml`). A token works from the next request after a pack role run,
+and stops at once when removed. A wrong token gets 401 and counts as a failed login of the
+address. In `oidc` mode local tokens are refused: use the identity provider's.
+
+### oidc mode: identity provider tokens
+
+Scripts get access tokens from the identity provider (client credentials flow), and Apache checks
+them: signature with the identity provider's keys, expiry, issuer and audience (the WebUI client
+id, or `bluebanquise_webui_oidc_api_audience`). Browser sessions keep working on the same
+addresses.
+
+```yaml
+bluebanquise_webui_oidc_api_tokens: true
+bluebanquise_webui_oidc_jwks_uri: https://sso.example.com/realms/hpc/protocol/openid-connect/certs
+bluebanquise_webui_bindings:
+  - client: nightly-drain           # the script's client id (claim azp)
+    role: slurm-operator
+    hosts: ["@mg_gpu"]
+```
+
+* **Keycloak**: a confidential client per script with "Service accounts roles" on; an audience
+  mapper adding `bluebanquise-webui` to its access tokens; give access by putting its service
+  account user in a group (groups mapper) or by a `client` binding. Keys:
+  `<issuer>/protocol/openid-connect/certs`.
+* **Microsoft Entra ID**: an app registration per script with a secret or certificate, granted an
+  app role of the WebUI's app registration; the WebUI app's `accessTokenAcceptedVersion` set to 2
+  (so the issuer matches); scripts ask for `<WebUI client id>/.default`; the roles claim gives the
+  groups (`bluebanquise_webui_oidc_groups_claim: roles`). Keys:
+  `https://login.microsoftonline.com/<tenant>/discovery/v2.0/keys`.
+* **Dex** (2.46 or later for client credentials): a static client per script, listed in the WebUI
+  client's `trustedPeers`; scripts ask for the scope
+  `openid audience:server:client_id:<WebUI client id>`; machine tokens carry no groups, so use
+  `client` bindings. Keys: `<issuer>/keys`.
+
+```
+TOKEN=$(curl -s -u nightly-drain:$SECRET -d grant_type=client_credentials \
+  -d "scope=openid audience:server:client_id:bluebanquise-webui" https://sso.example.com/dex/token | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"hosts": "gpu[01-04]", "reason": "nightly"}' https://<management host>/webui/slurm/api/drain
+```
+
+An identity provider token can not be revoked before its expiry: keep script token lifetimes short
+at the identity provider; removing the client's binding or group takes effect at once. Apache's
+`mod_auth_openidc` marks this token checking as deprecated in favour of `mod_oauth2` (not packaged
+on every supported OS yet): only the shared Apache file would change.
+
 ## How the map is colored
 
 Each pack gives a state for the hosts it knows: `ok`, `error`, `maintenance` or `unknown`. The
@@ -439,6 +516,11 @@ To update Swagger UI (for example after a security release):
 | `bluebanquise_webui_oidc_allow_http` | `false` | `oidc` over plain HTTP: test labs only |
 | `bluebanquise_webui_emergency_port` | none | `oidc`: port of the emergency listener on `127.0.0.1` (local users, through SSH) |
 | `bluebanquise_webui_path` | `/webui` | Folder of every pack's address, for the shared login file |
+| `bluebanquise_webui_api_tokens` | `[]` | `local`: API tokens of scripts: `name`, `token_hash`, `groups`, `until`. Shared by all packs, see [API tokens](#api-tokens) |
+| `bluebanquise_webui_oidc_api_tokens` | `false` | `oidc`: accept the identity provider's access tokens on the API |
+| `bluebanquise_webui_oidc_jwks_uri` | none | `oidc` with tokens: the keys the identity provider signs its tokens with |
+| `bluebanquise_webui_oidc_api_audience` | the client id | `oidc` with tokens: the audience scripts' tokens must have |
+| `bluebanquise_webui_oidc_client_claim` | `azp` | `oidc` with tokens: the claim giving a script's client id |
 | `bluebanquise_webui_login_max_failures` | `10` | Failed logins of one client address within `bluebanquise_webui_login_failure_window` before it gets 429. Shared by all packs, see [WebUI security](../../README.md#webui-security) |
 | `bluebanquise_webui_login_failure_window` | `300` | Seconds over which failed logins are counted. Shared by all packs |
 | `bluebanquise_webui_https_only` | `false` | Redirect plain HTTP to HTTPS and send HSTS. Needs TLS set up first. Shared by all packs |

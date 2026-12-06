@@ -4,6 +4,11 @@
 
 ### Security
 
+- WebUI packs: scripts call the REST API with tokens of their own (`Authorization: Bearer`, API
+  routes only): local API tokens in `local` mode (`bluebanquise_webui_api_tokens`, stored as
+  hashes, with groups and a last day; `webui_auth.py token <name>`), and the identity provider's
+  access tokens in `oidc` mode (`bluebanquise_webui_oidc_api_tokens`, checked by Apache).
+  Bindings may name a `client` instead of a group. OpenAPI descriptions declare Bearer.
 - WebUI packs: `bluebanquise_webui_auth: oidc` logs users in with the site's identity provider
   through Apache's `mod_auth_openidc` (installed by the roles); its groups give access through the
   bindings, sessions end after an idle time and a maximum duration, Log out ends the identity
