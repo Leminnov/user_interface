@@ -27,14 +27,6 @@ other. Each operation SHALL have a unique snake_case `operationId`.
 - **WHEN** the description lists an operation the daemon does not serve
 - **THEN** the CI contract check fails
 
-### Requirement: Access levels are described
-Each operation SHALL carry `x-bluebanquise-level`, equal to the level the daemon gives its route
-(`viewer`, `operator` or `admin`).
-
-#### Scenario: Level changed in the daemon only
-- **WHEN** `post_drain` becomes `admin` in the daemon and stays `operator` in the description
-- **THEN** the CI contract check fails
-
 ### Requirement: Common behavior is described
 Every operation SHALL declare Basic authentication and the answers the packs give to any request:
 401, 403, 429 with `Retry-After`, and for write operations 415. Errors SHALL use the shared
@@ -85,3 +77,15 @@ warnings about unsupported constructs.
 #### Scenario: Construct a generator cannot handle
 - **WHEN** a description uses a schema construct the client generator rejects
 - **THEN** the CI step fails, naming the pack
+
+### Requirement: Access permissions are described
+Each operation SHALL carry `x-bluebanquise-permission`, equal to the permission the daemon gives
+its route.
+
+#### Scenario: Permission changed in the daemon only
+- **WHEN** `post_drain` needs `operation.power` in the daemon and stays `slurm.drain` in the description
+- **THEN** the CI contract check fails
+
+#### Scenario: Missing permission
+- **WHEN** an operation of the description has no `x-bluebanquise-permission`
+- **THEN** the CI contract check fails

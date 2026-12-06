@@ -21,27 +21,20 @@ A missing user, an unknown user or a wrong password SHALL get 401 with realm `Bl
 
 ### Requirement: users.d cannot replace users.yml users
 A user defined in `users.yml` SHALL NOT be replaced by a `users.d` file. A user entry without a
-`password_hash` or with a role other than viewer, operator or admin SHALL be ignored.
+`password_hash`, or with neither a built-in role (viewer, operator or admin) nor a list of groups,
+SHALL be ignored. An unknown role SHALL be ignored, the entry's groups still applying.
 
 #### Scenario: Service account shadows an admin
 - **WHEN** `users.d/x.yml` defines a user already in `users.yml`
 - **THEN** the `users.yml` entry is kept and the duplicate is ignored
 
 #### Scenario: Unknown role
-- **WHEN** a user has role `root`
+- **WHEN** a user has role `root` and no group
 - **THEN** that user cannot log in
 
-### Requirement: Routes enforce their minimum level
-A route SHALL be refused with 403 when the user's level is below the level the pack's
-`ROUTE_LEVELS` gives it. A route missing from `ROUTE_LEVELS` SHALL be refused to every user.
-
-#### Scenario: Viewer drains a node
-- **WHEN** a viewer sends `POST /api/drain`
-- **THEN** the pack answers 403 and writes an AUDIT line with result `refused`
-
-#### Scenario: Route without a level
-- **WHEN** a route exists but has no `ROUTE_LEVELS` entry
-- **THEN** even an admin gets 403
+#### Scenario: Groups without a role
+- **WHEN** a user has a `password_hash`, groups `[gpu-team]` and no role
+- **THEN** that user can log in, with the permissions of the `gpu-team` bindings
 
 ### Requirement: Write requests must be JSON
 POST, PUT, PATCH and DELETE requests without a JSON content type SHALL be refused with 415 after
